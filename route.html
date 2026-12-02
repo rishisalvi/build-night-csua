@@ -48,12 +48,12 @@
   .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem 1.5rem; margin: 0; padding: 1.25rem; }
   .stats dt { color: var(--muted); font-size: .9rem; }
   .stats dd { margin: 0; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .official-hero { margin: 1rem 1.25rem 0; padding: 1rem 1.25rem; border-radius: 1rem; background: var(--primary-soft); border: 2px solid var(--primary); display: grid; gap: .35rem; }
-  .official-hero .label { font-size: .85rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--primary); }
-  .official-hero .pct { font-size: 2.8rem; line-height: 1; font-weight: 800; color: var(--primary); font-variant-numeric: tabular-nums; }
-  .official-hero .bar { height: .65rem; border-radius: 999px; background: var(--surface); overflow: hidden; }
+  .official-hero { margin: .75rem 1.25rem 0; padding: .65rem 1rem; border-radius: .875rem; background: var(--primary-soft); border: 1.5px solid var(--primary); display: flex; align-items: center; gap: .75rem; }
+  .official-hero .label { font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--primary); line-height: 1.2; }
+  .official-hero .pct { font-size: 1.6rem; line-height: 1; font-weight: 800; color: var(--primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .official-hero .bar { flex: 1; height: .5rem; border-radius: 999px; background: var(--surface); overflow: hidden; min-width: 3rem; }
   .official-hero .bar i { display: block; height: 100%; background: var(--primary); border-radius: 999px; transition: width .3s ease; }
-  .official-hero .note { font-size: .9rem; color: var(--muted); }
+  .official-hero .note { display: none; }
   #steps { margin: 0; padding: 1rem 1.25rem 1.25rem 2.75rem; display: grid; gap: .75rem; }
   #steps li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
   #steps .note { list-style: none; margin-left: -1.5rem; display: flex; gap: .5rem; align-items: flex-start; font-weight: 600; }
@@ -342,19 +342,11 @@ function render(r, toName, meta = {}) {
   }));
 
   const why = $("why");
-  const where = r.hasElevation ? ` at ${feet(r.steepestAt)} along the route` : "";
-  const rest = r.restStops[0] ? ` First rest stop at ${feet(r.restStops[0].at)}.` : " No rest stop is needed on this route.";
-  const entrance = meta.destLabel ? ` Destination: ${meta.destLabel}.` : "";
-  const rough = r.roughWarnings ? `${r.roughWarnings} rough-surface warning${r.roughWarnings === 1 ? "" : "s"}. ` : "";
-  why.textContent = [
-    `Steepest slope: ${r.hasElevation ? pct(r.steepest) : "not loaded yet"}${where}.`,
-    `${Math.round(r.officialShare * 100)}% uses official campus routes.`,
-    rough.trim(),
-    `${r.warnings.length} warning${r.warnings.length === 1 ? "" : "s"}.`,
-    rest.trim(),
-    entrance.trim(),
-  ].filter(Boolean).join(" ");
-  why.hidden = false;
+  const parts = [];
+  if (r.restStops[0]) parts.push(`First rest stop ${feet(r.restStops[0].at)}`);
+  if (meta.destLabel && meta.destLabel !== toName) parts.push(`→ ${meta.destLabel}`);
+  why.textContent = parts.join(" · ");
+  why.hidden = !parts.length;
 
   // Directions with warnings and rest stops slotted in by distance along the route.
   const items = [];
