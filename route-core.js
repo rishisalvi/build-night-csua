@@ -48,11 +48,12 @@ export function nearestNode(g, lat, lon) {
   return { node: best, dist: bd };
 }
 
-// Signed grade walking u -> v. Short edges use a 10 m floor so elevation noise doesn't look like a cliff.
+// Signed grade walking u -> v. Short edges use a 30 m floor: the elevation source is a 30 m DEM,
+// so a grade over less than that is pixel noise, not a slope a wheelchair user would meet.
 export function grade(g, e, from) {
   const a = g.nodes[from], b = g.nodes[e[0] === from ? e[1] : e[0]];
   if (a[2] == null || b[2] == null) return 0;
-  return (b[2] - a[2]) / Math.max(e[2], 10);
+  return (b[2] - a[2]) / Math.max(e[2], 30);
 }
 
 export function edgeCost(g, e, from, o) {
@@ -141,8 +142,8 @@ export function planRoute(g, from, to, o = DEFAULTS) {
     along += s.length;
     const node = g.nodes[s.to], where = node.slice(0, 2);
     if (Math.abs(s.grade) > 0.05) warnings.push({ at, where: s.coords[0], kind: "steep", text: `${s.grade > 0 ? "Uphill" : "Downhill"} ${(Math.abs(s.grade) * 100).toFixed(1)}% for ${feet(s.length)}` });
-    if (s.surface === 2) warnings.push({ at, where: s.coords[0], kind: "surface", text: `Rough surface (cobblestone, gravel or dirt) for ${feet(s.length)}` });
-    else if (s.surface === 1) warnings.push({ at, where: s.coords[0], kind: "surface", text: `Bumpy surface (brick or pavers) for ${feet(s.length)}` });
+    if (s.surface === 2 && s.length >= 10) warnings.push({ at, where: s.coords[0], kind: "surface", text: `Rough surface (cobblestone, gravel or dirt) for ${feet(s.length)}` });
+    else if (s.surface === 1 && s.length >= 10) warnings.push({ at, where: s.coords[0], kind: "surface", text: `Bumpy surface (brick or pavers) for ${feet(s.length)}` });
     if (node[3] & N_BUMP) warnings.push({ at: along, where, kind: "bump", text: "Speed bump or raised crossing" });
     if (node[3] & N_KERB_UNKNOWN) warnings.push({ at: along, where, kind: "kerb", text: "Curb here: ramp not confirmed" });
     if (node[3] & N_GATE) warnings.push({ at: along, where, kind: "gate", text: "Gate: may be closed" });

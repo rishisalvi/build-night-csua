@@ -10,6 +10,8 @@
 <meta name="theme-color" content="#16130F" media="(prefers-color-scheme: dark)">
 <title>RollRoute Berkeley</title>
 <link rel="stylesheet" href="/base.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   main { max-width: 40rem; }
   form { flex-direction: column; gap: 1rem; }
@@ -27,7 +29,9 @@
   .check input { width: 1.6rem; height: 1.6rem; accent-color: var(--primary); flex: none; }
   .primary { background: var(--primary); color: var(--on-primary); width: 100%; box-shadow: var(--shadow); font-size: 1.2rem; }
 
-  #map { height: min(55vh, 30rem); background: var(--border); }
+  #map { height: min(55vh, 30rem); background: var(--border); z-index: 0; }
+  .leaflet-container { font: inherit; }
+  .pin { pointer-events: auto; }
   #map .fallback { display: grid; place-items: center; height: 100%; padding: 2rem; text-align: center; color: var(--muted); }
   .maptools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; padding: .75rem 1.25rem; font-size: .95rem; }
   .maptools input[type=range] { accent-color: var(--primary); width: 8rem; }
@@ -157,29 +161,25 @@ const graphReady = fetch("/data/graph.json").then((r) => r.json()).then((g) => {
   setStatus("");
 }).catch(() => setStatus("Couldn't load the route data. Check your connection and reload.", true));
 
-// --- Map (optional: directions still work as text if it fails) ---
+// --- Map: Leaflet + OpenStreetMap tiles (no API key). Directions still work as text if the map fails. ---
 async function loadMap() {
   try {
-    const { key, error } = await fetch("/api/maps-key").then((r) => r.json());
-    if (!key) throw new Error(error);
-    await new Promise((ok, fail) => {
-      window.__mapsReady = ok;
-      const s = document.createElement("script");
-      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=marker&loading=async&callback=__mapsReady`;
-      s.onerror = fail;
-      document.head.append(s);
-    });
-    map = new google.maps.Map($("map"), { center: { lat: 37.8719, lng: -122.2585 }, zoom: 16, mapId: "DEMO_MAP_ID", clickableIcons: false, streetViewControl: false });
+    if (!window.L) throw new Error("map library not loaded");
+    map = L.map("map", { zoomControl: true }).setView([37.8719, -122.2585], 16);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
     const bounds = await fetch("/data/campus_map_bounds.json").then((r) => r.json());
-    overlay = new google.maps.GroundOverlay("/data/campus_map.webp", bounds, { opacity: +$("opacity").value, clickable: false });
-    if ($("overlay").checked) overlay.setMap(map);
-    map.addListener("click", (e) => setPin(e.latLng.lat(), e.latLng.lng()));
+    overlay = L.imageOverlay("/data/campus_map.webp", [[bounds.south, bounds.west], [bounds.north, bounds.east]], { opacity: +$("opacity").value, interactive: false });
+    if ($("overlay").checked) overlay.addTo(map);
+    map.on("click", (e) => setPin(e.latlng.lat, e.latlng.lng));
   } catch (e) {
     $("map").innerHTML = '<p class="fallback">The map isn’t available right now. Routes and directions still work below.</p>';
   }
 }
 loadMap();
-$("overlay").onchange = (e) => overlay?.setMap(e.target.checked ? map : null);
+$("overlay").onchange = (e) => { if (!overlay || !map) return; e.target.checked ? overlay.addTo(map) : map.removeLayer(overlay); };
 $("opacity").oninput = (e) => overlay?.setOpacity(+e.target.value);
 
 function setPin(lat, lng) {
@@ -214,35 +214,28 @@ function entranceFor(at) {
   return best && [best[0], best[1]];
 }
 
-function pinEl(bg, html, label) {
-  const el = document.createElement("div");
-  el.className = "pin";
-  el.style.background = bg;
-  el.innerHTML = html;
-  el.setAttribute("aria-label", label);
-  el.title = label;
-  return el;
+function pinIcon(bg, html, label) {
+  return L.divIcon({ className: "", html: `<div class="pin" style="background:${bg}" aria-label="${label}" title="${label}">${html}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
 }
 
 function draw(r, from, to) {
   if (!map) return;
-  drawn.forEach((o) => (o.map !== undefined ? (o.map = null) : o.setMap(null)));
+  drawn.forEach((o) => map.removeLayer(o));
   drawn = [];
-  const bounds = new google.maps.LatLngBounds();
+  const latlngs = [];
   for (const s of r.segments) {
-    const path = s.coords.map(([lat, lng]) => ({ lat, lng }));
-    path.forEach((p) => bounds.extend(p));
+    const path = s.coords.map(([lat, lng]) => [lat, lng]);
+    latlngs.push(...path);
     const color = s.caution ? COLORS.caution : s.official ? COLORS.official : COLORS.path;
-    drawn.push(new google.maps.Polyline({ map, path, strokeColor: "#fff", strokeWeight: 10, strokeOpacity: 0.9, zIndex: 1 }));
-    drawn.push(new google.maps.Polyline({ map, path, strokeColor: color, strokeWeight: 6, strokeOpacity: 1, zIndex: 2 }));
+    drawn.push(L.polyline(path, { color: "#fff", weight: 10, opacity: 0.9 }).addTo(map));
+    drawn.push(L.polyline(path, { color, weight: 6, opacity: 1 }).addTo(map));
   }
-  const M = google.maps.marker.AdvancedMarkerElement;
-  const add = (at, el) => drawn.push(new M({ map, position: { lat: at[0], lng: at[1] }, content: el, title: el.title }));
-  add(from, pinEl(COLORS.official, "A", "Start"));
-  add(to, pinEl("#111", "B", "Destination"));
-  r.restStops.forEach((s) => add(s.where, pinEl(COLORS.official, ICONS.rest, s.text)));
-  r.warnings.forEach((w) => add(w.where, pinEl(COLORS.caution, ICONS.warn, w.text)));
-  map.fitBounds(bounds, 48);
+  const add = (at, bg, html, label) => drawn.push(L.marker(at, { icon: pinIcon(bg, html, label), title: label, keyboard: false }).addTo(map));
+  add(from, COLORS.official, "A", "Start");
+  add(to, "#111", "B", "Destination");
+  r.restStops.forEach((s) => add(s.where, COLORS.official, ICONS.rest, s.text));
+  r.warnings.forEach((w) => add(w.where, COLORS.caution, ICONS.warn, w.text));
+  if (latlngs.length) map.fitBounds(latlngs, { padding: [24, 24] });
 }
 
 function render(r, toName) {
