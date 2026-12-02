@@ -1,0 +1,50 @@
+:root {
+  --bg: #FBF7F1; --surface: #FFFFFF; --text: #1E1A16; --muted: #5C544B; --border: #E4DCD0; --border-strong: #8C8073;
+  --primary: #0F6E5F; --on-primary: #FFFFFF; --primary-soft: #E1F0EA; --focus: #C2410C; --error: #B42318;
+  --shadow: 0 6px 20px rgb(60 45 25 / .10), 0 1px 3px rgb(60 45 25 / .08);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16130F; --surface: #221E19; --text: #F6F0E7; --muted: #C2B8AA; --border: #3A332B; --border-strong: #7A6F62;
+    --primary: #6FD8C3; --on-primary: #06231D; --primary-soft: #1D3631; --focus: #FFB077; --error: #FF8F80;
+    --shadow: 0 6px 20px rgb(0 0 0 / .35);
+  }
+}
+* { box-sizing: border-box; }
+/* Follows the iPhone's Text Size setting (Dynamic Type); other browsers keep 18px. */
+html { font-size: 112.5%; font: -apple-system-body; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text); caret-color: var(--primary);
+  font-family: -apple-system, system-ui, sans-serif; font-size: 1.1rem; line-height: 1.5;
+  padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+}
+::selection { background: var(--primary); color: var(--on-primary); }
+main { max-width: 34rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem; }
+h1 { font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; margin: .5rem 0 .25rem; }
+.intro { color: var(--muted); margin: 0; max-width: 32ch; }
+svg { width: 1.4em; height: 1.4em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; border: 0; -webkit-tap-highlight-color: transparent;
+         display: inline-flex; align-items: center; justify-content: center; gap: .6rem; min-height: 3.5rem;
+         padding: .75rem 1.25rem; border-radius: 999px; transition: transform .15s cubic-bezier(.2,.8,.2,1), background-color .2s; }
+button:active:not(:disabled) { transform: scale(.97); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+#status { margin: 0; min-height: 1.5em; color: var(--muted); display: flex; align-items: center; gap: .6rem; }
+#status:empty { display: none; }
+#status.error { color: var(--error); font-weight: 600; }
+.spinner { width: 1.2em; height: 1.2em; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--primary);
+           animation: spin .8s linear infinite; display: none; }
+body[data-busy] .spinner { display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } button { transition: none; } }
+
+.result { background: var(--surface); border: 1px solid var(--border); border-radius: 1.5rem; box-shadow: var(--shadow); overflow: hidden; }
+form { display: flex; gap: .6rem; }
+input[type=text] { font: inherit; flex: 1; min-width: 0; min-height: 3.5rem; padding: 0 1.25rem; border-radius: 999px;
+                   border: 2px solid var(--border-strong); background: var(--surface); color: var(--text); }
+input[type=text]::placeholder { color: var(--muted); }
+input[type=text]:focus-visible { border-color: var(--primary); outline-offset: 2px; }
+.ghost { background: transparent; border: 2px solid var(--border-strong); }
+[hidden] { display: none !important; }

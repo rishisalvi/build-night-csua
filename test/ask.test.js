@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildMessages, passcodeOk } from "../api/ask.js";
+import { buildMessages } from "../api/ask.js";
+import { passcodeOk } from "../api/_auth.js";
+import { parseGroceryRequest } from "../api/grocery.js";
+import { parseItems } from "../scraper/server.js";
 
 test("builds image + question, then follow-ups", () => {
   const m = buildMessages({ image: "aGk=", chat: [
@@ -23,4 +26,13 @@ test("passcode check fails closed", () => {
   assert.equal(passcodeOk("wrong", "buildnight"), false);
   assert.equal(passcodeOk(undefined, "buildnight"), false);
   assert.equal(passcodeOk("", undefined), false);
+});
+
+test("grocery input validation", () => {
+  assert.deepEqual(parseGroceryRequest({ items: [" milk ", "eggs"] }), { items: ["milk", "eggs"], allergies: "" });
+  assert.throws(() => parseGroceryRequest({ items: [] }));
+  assert.throws(() => parseGroceryRequest({ items: Array(16).fill("x") }));
+  assert.throws(() => parseGroceryRequest({ items: ["milk"], allergies: 5 }));
+  assert.deepEqual(parseItems({ items: ["bread"] }), ["bread"]);
+  assert.throws(() => parseItems({ items: [""] }));
 });

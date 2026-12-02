@@ -1,9 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { createHash, timingSafeEqual } from "node:crypto";
-
-const sha = (s) => createHash("sha256").update(String(s)).digest();
-// Fails closed: with APP_PASSCODE unset, nobody gets in.
-export const passcodeOk = (given, expected) => Boolean(expected) && timingSafeEqual(sha(given ?? ""), sha(expected));
+import { passcodeOk } from "./_auth.js";
 
 const SYSTEM = `You read photos aloud for people with low vision. Your answer is spoken by text-to-speech, so:
 - Plain sentences only. No markdown, lists, symbols or emoji. Spell out units ("milligrams", "every 6 hours").

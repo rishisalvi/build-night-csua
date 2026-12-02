@@ -1,0 +1,3 @@
+{
+  "functions": { "api/grocery.js": { "maxDuration": 300 } }
+}

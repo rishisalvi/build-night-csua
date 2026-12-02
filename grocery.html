@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Grocery Compare">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FBF7F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16130F" media="(prefers-color-scheme: dark)">
+<title>Grocery Compare</title>
+<link rel="stylesheet" href="/base.css">
+<style>
+  .back { color: var(--primary); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: .25rem; min-height: 2.75rem; }
+  .back:hover { text-decoration: underline; text-underline-offset: .2em; }
+  form { flex-direction: column; gap: 1rem; }
+  label { display: flex; flex-direction: column; gap: .4rem; font-weight: 600; }
+  label span { font-weight: 400; color: var(--muted); font-size: .95rem; }
+  textarea { font: inherit; min-height: 9rem; padding: 1rem 1.25rem; border-radius: 1.25rem; resize: vertical;
+             border: 2px solid var(--border-strong); background: var(--surface); color: var(--text); }
+  textarea::placeholder { color: var(--muted); }
+  textarea:focus-visible { border-color: var(--primary); outline-offset: 2px; }
+  .primary { background: var(--primary); color: var(--on-primary); width: 100%; box-shadow: var(--shadow); }
+
+  #summary { margin: 0; font-size: 1.2rem; }
+  #summary:focus { outline: none; } /* focused by script for screen readers, not by the user */
+  #results { display: flex; flex-direction: column; gap: 1rem; }
+  #results[hidden] { display: none; }
+  .totals { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  .total { padding: 1rem 1.25rem; }
+  .total h2 { margin: 0; font-size: 1.05rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+  .total .amount { font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .total p { margin: 0; color: var(--muted); font-size: .9rem; }
+  .total.best { border: 2px solid var(--primary); }
+
+  .tag { display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; font-weight: 600; padding: .15rem .6rem; border-radius: 999px; }
+  .tag svg { width: 1.1em; height: 1.1em; }
+  .tag.good { background: var(--primary-soft); color: var(--text); }
+  .tag.warn { background: color-mix(in srgb, var(--error) 14%, transparent); color: var(--error); }
+
+  .item { padding: 1rem 1.25rem; }
+  .item h3 { margin: 0 0 .25rem; font-size: 1.2rem; text-transform: capitalize; }
+  .pick { padding: .85rem 0; border-top: 1px solid var(--border); display: grid; gap: .3rem; }
+  .pick:first-of-type { border-top: 0; }
+  .pick-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+  .pick-head strong { font-size: 1rem; }
+  .price { font-weight: 700; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+  .pick a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: .2em; }
+  .meta { color: var(--muted); font-size: .95rem; }
+  .tags { display: flex; flex-wrap: wrap; gap: .4rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a class="back" href="/">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>Read It
+    </a>
+    <h1>Grocery Compare</h1>
+    <p class="intro">Paste your list. I'll check Target and Walmart and show the cheaper store, healthier picks and allergy warnings.</p>
+  </header>
+
+  <form id="form">
+    <label>Shopping list <span>One item per line</span>
+      <textarea id="list" placeholder="milk&#10;eggs&#10;peanut butter&#10;bread" required></textarea>
+    </label>
+    <label>Allergies <span>Optional, e.g. peanuts, milk</span>
+      <input id="allergies" type="text" autocomplete="off">
+    </label>
+    <button type="submit" class="primary" data-lock>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 2h3l2.7 12.4a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.5L22 7H6"/></svg>
+      Compare prices
+    </button>
+  </form>
+
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <section id="results" hidden aria-label="Results"></section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const status = $("status");
+const ICON_LEAF = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.1-6"/></svg>';
+const ICON_ALERT = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+
+$("list").value = localStorage.getItem("groceryList") || "";
+$("allergies").value = localStorage.getItem("allergies") || "";
+
+function setStatus(text, isError = false) {
+  status.innerHTML = text && !isError ? '<span class="spinner" aria-hidden="true"></span>' : "";
+  status.append(text);
+  status.classList.toggle("error", isError);
+}
+function setBusy(busy) {
+  document.body.toggleAttribute("data-busy", busy);
+  document.querySelectorAll("[data-lock]").forEach((el) => (el.disabled = busy));
+}
+function passcode() {
+  let p = localStorage.getItem("passcode");
+  if (!p) {
+    p = (prompt("Enter the passcode") || "").trim();
+    if (p) localStorage.setItem("passcode", p);
+  }
+  return p;
+}
+const money = (n) => n == null ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function tag(kind, icon, text) {
+  const t = el("span", `tag ${kind}`);
+  t.innerHTML = icon;
+  t.append(text);
+  return t;
+}
+
+function render(data, itemCount) {
+  const out = $("results");
+  const summary = el("p", null, data.summary);
+  summary.id = "summary";
+  summary.tabIndex = -1; // focus target so screen readers start at the summary
+  out.replaceChildren(summary);
+
+  const totals = el("div", "totals");
+  const priced = data.store_totals.filter((t) => t.items_priced > 0);
+  // Only call a store cheapest when both priced the same number of items; otherwise totals aren't comparable.
+  const comparable = priced.length > 1 && priced.every((t) => t.items_priced === priced[0].items_priced);
+  const best = comparable ? Math.min(...priced.map((t) => t.total)) : null;
+  for (const t of data.store_totals) {
+    const card = el("div", "result total" + (t.total === best ? " best" : ""));
+    const h = el("h2", null, t.store);
+    if (t.total === best) h.append(tag("good", "", "Cheapest"));
+    card.append(h, el("div", "amount", money(t.items_priced ? t.total : null)), el("p", null, `${t.items_priced} of ${itemCount} items priced`));
+    totals.append(card);
+  }
+  out.append(totals);
+
+  for (const it of data.items) {
+    const card = el("section", "result item");
+    card.append(el("h3", null, it.item));
+    const comparablePicks = it.picks.filter((p) => p.product).length > 1;
+    for (const p of it.picks) {
+      const row = el("div", "pick");
+      const head = el("div", "pick-head");
+      head.append(el("strong", null, p.store), el("span", "price", money(p.price)));
+      row.append(head);
+      if (p.product) {
+        const name = /^https:\/\//.test(p.url) ? el("a", null, p.product) : el("span", null, p.product);
+        if (name.tagName === "A") { name.href = p.url; name.target = "_blank"; name.rel = "noopener"; }
+        row.append(name);
+        row.append(el("span", "meta", [p.size, p.health_note].filter(Boolean).join(" · ")));
+        const tags = el("div", "tags");
+        if (p.healthiest && comparablePicks) tags.append(tag("good", ICON_LEAF, "Healthier pick"));
+        if (p.allergy_conflict) tags.append(tag("warn", ICON_ALERT, `Allergy: ${p.allergens}`));
+        if (tags.childElementCount) row.append(tags);
+        if (!p.allergy_conflict && p.allergens) row.append(el("span", "meta", `Likely allergens: ${p.allergens}`));
+      } else {
+        row.append(el("span", "meta", p.note || "No match found."));
+      }
+      card.append(row);
+    }
+    out.append(card);
+  }
+  out.hidden = false;
+  summary.focus();
+}
+
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const items = $("list").value.split("\n").map((s) => s.trim()).filter(Boolean);
+  if (!items.length) return $("list").focus();
+  if (items.length > 15) return setStatus("Please keep the list to 15 items or fewer.", true);
+  if (!passcode()) return;
+  localStorage.setItem("groceryList", $("list").value);
+  localStorage.setItem("allergies", $("allergies").value);
+  document.activeElement.blur();
+  setBusy(true);
+  setStatus("Checking Target and Walmart. This takes a minute or two…");
+  $("results").hidden = true;
+  try {
+    const r = await fetch("/api/grocery", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Passcode": localStorage.getItem("passcode") || "" },
+      body: JSON.stringify({ items, allergies: $("allergies").value }),
+    });
+    if (r.status === 401) localStorage.removeItem("passcode");
+    const data = await r.json().catch(() => ({ error: "The server took too long. Try fewer items." }));
+    if (!r.ok) throw new Error(data.error || "Something went wrong.");
+    setStatus("");
+    render(data, items.length);
+  } catch (e) {
+    setStatus(e.message || "Something went wrong. Please try again.", true);
+  } finally {
+    setBusy(false);
+  }
+};
+</script>
+</body>
+</html>
