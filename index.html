@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Read It">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FBF7F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16130F" media="(prefers-color-scheme: dark)">
+<title>Read It</title>
+<style>
+  :root {
+    --bg: #FBF7F1; --surface: #FFFFFF; --text: #1E1A16; --muted: #5C544B; --border: #E4DCD0; --border-strong: #8C8073;
+    --primary: #0F6E5F; --on-primary: #FFFFFF; --primary-soft: #E1F0EA; --focus: #C2410C; --error: #B42318;
+    --shadow: 0 6px 20px rgb(60 45 25 / .10), 0 1px 3px rgb(60 45 25 / .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16130F; --surface: #221E19; --text: #F6F0E7; --muted: #C2B8AA; --border: #3A332B; --border-strong: #7A6F62;
+      --primary: #6FD8C3; --on-primary: #06231D; --primary-soft: #1D3631; --focus: #FFB077; --error: #FF8F80;
+      --shadow: 0 6px 20px rgb(0 0 0 / .35);
+    }
+  }
+  * { box-sizing: border-box; }
+  /* Follows the iPhone's Text Size setting (Dynamic Type); other browsers keep 18px. */
+  html { font-size: 112.5%; font: -apple-system-body; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text); caret-color: var(--primary);
+    font-family: -apple-system, system-ui, sans-serif; font-size: 1.1rem; line-height: 1.5;
+    padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+  }
+  ::selection { background: var(--primary); color: var(--on-primary); }
+  main { max-width: 34rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem; }
+  h1 { font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; margin: .5rem 0 .25rem; }
+  .intro { color: var(--muted); margin: 0; max-width: 32ch; }
+  svg { width: 1.4em; height: 1.4em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; border: 0; -webkit-tap-highlight-color: transparent;
+           display: inline-flex; align-items: center; justify-content: center; gap: .6rem; min-height: 3.5rem;
+           padding: .75rem 1.25rem; border-radius: 999px; transition: transform .15s cubic-bezier(.2,.8,.2,1), background-color .2s; }
+  button:active:not(:disabled) { transform: scale(.97); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+  #scan { flex-direction: column; gap: .35rem; width: 100%; min-height: 9.5rem; border-radius: 1.75rem;
+          background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow); padding: 1.25rem; }
+  #scan svg { width: 2.75rem; height: 2.75rem; }
+  #scan .big { font-size: 1.35rem; font-weight: 700; }
+  #scan .small { font-weight: 500; font-size: .95rem; }
+
+  #status { margin: 0; min-height: 1.5em; color: var(--muted); display: flex; align-items: center; gap: .6rem; }
+  #status:empty { display: none; }
+  #status.error { color: var(--error); font-weight: 600; }
+  .spinner { width: 1.2em; height: 1.2em; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--primary);
+             animation: spin .8s linear infinite; display: none; }
+  body[data-busy] .spinner { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } button { transition: none; } }
+
+  .result { background: var(--surface); border: 1px solid var(--border); border-radius: 1.5rem; box-shadow: var(--shadow); overflow: hidden; }
+  #preview { display: block; width: 100%; max-height: 14rem; object-fit: cover; background: var(--border); }
+  #answer { margin: 0; padding: 1.25rem 1.25rem 1.5rem; font-size: 1.3rem; line-height: 1.5; white-space: pre-wrap; }
+  #answer:empty { display: none; }
+
+  #followup { display: flex; flex-direction: column; gap: .75rem; }
+  form { display: flex; gap: .6rem; }
+  input[type=text] { font: inherit; flex: 1; min-width: 0; min-height: 3.5rem; padding: 0 1.25rem; border-radius: 999px;
+                     border: 2px solid var(--border-strong); background: var(--surface); color: var(--text); }
+  input[type=text]::placeholder { color: var(--muted); }
+  input[type=text]:focus-visible { border-color: var(--primary); outline-offset: 2px; }
+  .send { width: 3.5rem; padding: 0; background: var(--primary); color: var(--on-primary); }
+  #mic { background: var(--primary-soft); color: var(--text); width: 100%; }
+  #mic svg { color: var(--primary); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .ghost { background: transparent; border: 2px solid var(--border-strong); }
+
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .5rem;
+            padding-top: 1.25rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 1rem; }
+  .switch strong { display: block; color: var(--text); font-size: 1.1rem; }
+  .switch input { width: 1.75rem; height: 1.75rem; accent-color: var(--primary); flex: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Read It</h1>
+    <p class="intro">Take a photo of a medicine bottle, nutrition label or menu. I'll read out what matters.</p>
+  </header>
+
+  <button id="scan" data-lock>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+    <span class="big" id="scanLabel">Take a photo</span>
+    <span class="small">Medicine · Nutrition · Menus</span>
+  </button>
+  <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <div class="result" id="result" hidden>
+    <img id="preview" alt="Your photo">
+    <p id="answer" aria-live="polite"></p>
+  </div>
+
+  <section id="followup" hidden aria-label="Ask about this photo">
+    <form id="askForm">
+      <input id="q" type="text" placeholder="Ask about it…" aria-label="Ask a question about this photo" autocomplete="off" enterkeyhint="send">
+      <button type="submit" class="send" aria-label="Ask" data-lock>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+      </button>
+    </form>
+    <button id="mic" type="button" data-lock>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg>
+      Ask out loud
+    </button>
+    <div class="pair">
+      <button id="repeat" type="button" class="ghost">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+        Repeat
+      </button>
+      <button id="stop" type="button" class="ghost">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+        Stop
+      </button>
+    </div>
+  </section>
+
+  <label class="switch">
+    <span><strong>Read answers aloud</strong>Turn off if you use VoiceOver</span>
+    <input id="speak" type="checkbox" role="switch">
+  </label>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const status = $("status"), answer = $("answer");
+let image = null, chat = [];
+
+// Voice setting persists; default on.
+$("speak").checked = localStorage.getItem("speak") !== "off";
+$("speak").onchange = (e) => localStorage.setItem("speak", e.target.checked ? "on" : "off");
+
+function say(text) {
+  speechSynthesis.cancel();
+  if ($("speak").checked) speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+}
+// iOS only allows speech that was started inside a tap; speaking "" during the tap unlocks later async speech.
+const unlockSpeech = () => speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+
+function setStatus(text, isError = false) {
+  status.innerHTML = text ? '<span class="spinner" aria-hidden="true"></span>' : "";
+  status.append(text);
+  status.classList.toggle("error", isError);
+}
+function setBusy(busy) {
+  document.body.toggleAttribute("data-busy", busy);
+  document.querySelectorAll("[data-lock]").forEach((el) => (el.disabled = busy));
+}
+
+// Shrink the phone photo so the upload is fast and under the server's body limit.
+async function shrink(file, max = 1568) {
+  const img = new Image();
+  img.src = URL.createObjectURL(file);
+  await img.decode();
+  const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * s);
+  c.height = Math.round(img.naturalHeight * s);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(img.src);
+  return c.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
+
+// Asked once per device, during a tap; cleared if the server rejects it.
+function passcode() {
+  let p = localStorage.getItem("passcode");
+  if (!p) {
+    p = (prompt("Enter the passcode") || "").trim();
+    if (p) localStorage.setItem("passcode", p);
+  }
+  return p;
+}
+
+async function send(question) {
+  chat.push({ role: "user", text: question });
+  setBusy(true);
+  setStatus("Reading…");
+  say("Reading");
+  try {
+    const r = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Passcode": localStorage.getItem("passcode") || "" },
+      body: JSON.stringify({ image, chat }),
+    });
+    if (r.status === 401) localStorage.removeItem("passcode");
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "Something went wrong.");
+    chat.push({ role: "assistant", text: data.text });
+    if (chat.length >= 20) chat = chat.slice(0, 2).concat(chat.slice(-16)); // keep first read + recent turns; server caps at 21
+    setStatus("");
+    answer.textContent = data.text;
+    say(data.text);
+    $("followup").hidden = false;
+  } catch (e) {
+    chat.pop();
+    setStatus(e.message || "Something went wrong. Please try again.", true);
+    say(status.textContent);
+  } finally {
+    setBusy(false);
+  }
+}
+
+$("scan").onclick = () => { if (!passcode()) return; unlockSpeech(); $("photo").click(); };
+$("photo").onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  answer.textContent = "";
+  $("followup").hidden = true;
+  chat = [];
+  try {
+    image = await shrink(file);
+  } catch {
+    setStatus("Couldn't open that photo. Please try again.", true);
+    return say(status.textContent);
+  }
+  $("preview").src = "data:image/jpeg;base64," + image;
+  $("result").hidden = false;
+  $("scanLabel").textContent = "Take another photo";
+  send("Read this for me.");
+};
+
+$("askForm").onsubmit = (e) => {
+  e.preventDefault();
+  if (!passcode()) return;
+  unlockSpeech();
+  const q = $("q").value.trim();
+  if (!q) return $("q").focus();
+  $("q").value = "";
+  $("q").blur(); // drop the keyboard so the answer is visible
+  send(q);
+};
+
+$("repeat").onclick = () => { unlockSpeech(); say(answer.textContent); };
+$("stop").onclick = () => speechSynthesis.cancel();
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) $("mic").hidden = true; // the keyboard's dictation mic still works
+$("mic").onclick = () => {
+  if (!passcode()) return;
+  unlockSpeech();
+  speechSynthesis.cancel();
+  const rec = new SR();
+  rec.lang = navigator.language || "en-US";
+  rec.onresult = (e) => send(e.results[0][0].transcript);
+  rec.onerror = () => { setStatus("I didn't catch that. Try again.", true); say(status.textContent); };
+  rec.onend = () => { if (status.textContent === "Listening…") setStatus(""); };
+  setStatus("Listening…");
+  rec.start();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+node_modules
+.vercel
+.env*
+# local AI/design tooling, not part of the app
+.agents
+.claude
+.codex
+.cursor
+.impeccable
