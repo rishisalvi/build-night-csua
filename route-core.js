@@ -6,7 +6,7 @@ const E_ROAD = 1, E_CROSSING = 2, E_WHEELCHAIR_OK = 4;
 const LAT0 = 37.87, KX = 111320 * Math.cos((LAT0 * Math.PI) / 180), KY = 110574;
 const FT = 3.28084;
 
-export const DEFAULTS = { maxGrade: 0.05, avoidRough: true, preferOfficial: true, officialOnly: false, restEvery: 200 };
+export const DEFAULTS = { maxGrade: 0.05, avoidRough: true, preferOfficial: true, restEvery: 200 };
 
 export function loadGraph(g) {
   const n = g.nodes.length;
@@ -58,12 +58,7 @@ export function grade(g, e, from) {
 
 export function edgeCost(g, e, from, o) {
   let f = 1;
-  if (o.officialOnly) {
-    if (e[3] === SRC.UCB) f *= 0.5;
-    else if (e[3] === SRC.OSM) f *= 30;
-  } else if (e[3] === SRC.UCB && o.preferOfficial) {
-    f *= 0.75; // official campus wheelchair route
-  }
+  if (e[3] === SRC.UCB && o.preferOfficial) f *= 0.75; // official campus wheelchair route
   if (e[5] & E_WHEELCHAIR_OK) f *= 0.9;
   if (e[5] & E_ROAD) f *= 1.4; // street with sidewalks assumed but not mapped: curb ramps unknown
   if (e[4] === 1) f *= o.avoidRough ? 2 : 1.3;

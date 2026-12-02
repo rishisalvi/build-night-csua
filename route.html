@@ -103,7 +103,6 @@
         </label>
         <label class="check"><input id="avoidRough" type="checkbox" checked> Avoid cobblestones, brick and gravel</label>
         <label class="check"><input id="preferOfficial" type="checkbox" checked> Prefer UC Berkeley's official wheelchair routes</label>
-        <label class="check"><input id="officialOnly" type="checkbox"> Only use UC Berkeley's official campus routes</label>
         <label class="check"><input id="entrance" type="checkbox" checked> Arrive at an accessible entrance</label>
       </div>
     </details>
@@ -335,7 +334,7 @@ async function computeRoute({ speak = true, focus = true } = {}) {
     if (focus) $(!from ? "from" : "to").focus();
     return;
   }
-  const o = { maxGrade: +$("maxGrade").value, restEvery: +$("restEvery").value, avoidRough: $("avoidRough").checked, preferOfficial: $("preferOfficial").checked, officialOnly: $("officialOnly").checked };
+  const o = { maxGrade: +$("maxGrade").value, restEvery: +$("restEvery").value, avoidRough: $("avoidRough").checked, preferOfficial: $("preferOfficial").checked };
   let dest = to.at, destName = to.name;
   if ($("entrance").checked && to.place) {
     const ent = entranceFor(to.at);
@@ -358,7 +357,7 @@ $("form").onsubmit = async (e) => {
   for (const f of ["from", "to"]) $(`${f}-list`).hidden = true;
   await computeRoute({ speak: true, focus: true });
 };
-for (const id of ["maxGrade", "restEvery", "avoidRough", "preferOfficial", "officialOnly", "entrance"]) {
+for (const id of ["maxGrade", "restEvery", "avoidRough", "preferOfficial", "entrance"]) {
   $(id).addEventListener("change", () => { if (hasRoute) computeRoute({ speak: false, focus: false }); });
 }
 $("read").onclick = () => { unlockSpeech(); say(spoken); };

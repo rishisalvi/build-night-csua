@@ -31,9 +31,6 @@ test("real Berkeley graph: Sather Gate to Doe Library is step-free", () => {
   assert.ok(!r.error, r.error);
   assert.ok(r.distance > 150 && r.distance < 900, `distance ${r.distance}`);
   assert.ok(r.directions.length > 0);
-  const strict = planRoute(g, [37.87035, -122.25954], [37.87222, -122.25947], { ...DEFAULTS, officialOnly: true });
-  assert.ok(!strict.error, strict.error);
-  assert.ok(strict.officialShare >= r.officialShare, `officialOnly ${strict.officialShare} < default ${r.officialShare}`);
 });
 
 test("contextual place search resolves Foothill buildings, Moffitt, and UC Berkeley nicknames", () => {
