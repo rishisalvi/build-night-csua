@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RollRoute">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FBF7F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16130F" media="(prefers-color-scheme: dark)">
+<title>RollRoute Berkeley</title>
+<link rel="stylesheet" href="/base.css">
+<style>
+  main { max-width: 40rem; }
+  form { flex-direction: column; gap: 1rem; }
+  .where { display: flex; gap: .6rem; align-items: end; }
+  .where .field { flex: 1; min-width: 0; }
+  .field input, .field select { width: 100%; }
+  select { font: inherit; min-height: 3.5rem; padding: 0 1rem; border-radius: 999px; border: 2px solid var(--border-strong); background: var(--surface); color: var(--text); }
+  .icon-btn { width: 3.5rem; padding: 0; background: var(--primary-soft); color: var(--text); flex: none; }
+  .icon-btn svg { color: var(--primary); }
+  details { border: 2px solid var(--border); border-radius: 1.25rem; padding: .25rem 1.25rem; }
+  details[open] { padding-bottom: 1.25rem; }
+  summary { cursor: pointer; font-weight: 600; min-height: 3rem; display: flex; align-items: center; }
+  .opts { display: grid; gap: 1rem; }
+  .check { display: flex; align-items: center; gap: .75rem; }
+  .check input { width: 1.6rem; height: 1.6rem; accent-color: var(--primary); flex: none; }
+  .primary { background: var(--primary); color: var(--on-primary); width: 100%; box-shadow: var(--shadow); font-size: 1.2rem; }
+
+  #map { height: min(55vh, 30rem); background: var(--border); }
+  #map .fallback { display: grid; place-items: center; height: 100%; padding: 2rem; text-align: center; color: var(--muted); }
+  .maptools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; padding: .75rem 1.25rem; font-size: .95rem; }
+  .maptools input[type=range] { accent-color: var(--primary); width: 8rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; padding: 0 1.25rem 1rem; font-size: .9rem; color: var(--muted); }
+  .legend i { display: inline-block; width: 1.5rem; height: .35rem; border-radius: 1rem; vertical-align: middle; margin-right: .35rem; }
+
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem 1.5rem; margin: 0; padding: 1.25rem; }
+  .stats dt { color: var(--muted); font-size: .9rem; }
+  .stats dd { margin: 0; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #steps { margin: 0; padding: 1rem 1.25rem 1.25rem 2.75rem; display: grid; gap: .75rem; }
+  #steps li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #steps .note { list-style: none; margin-left: -1.5rem; display: flex; gap: .5rem; align-items: flex-start; font-weight: 600; }
+  #steps .warn { color: var(--error); }
+  #steps .rest { color: var(--primary); }
+  #steps .note svg { width: 1.2em; height: 1.2em; margin-top: .15em; }
+  #results:focus { outline: none; }
+  .back { color: var(--primary); font-weight: 600; display: inline-flex; align-items: center; min-height: 2.75rem; text-underline-offset: .2em; }
+  .credit { color: var(--muted); font-size: .85rem; margin: 0; }
+  .pin { width: 1.9rem; height: 1.9rem; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: .9rem; border: 3px solid #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .35); }
+  .pin svg { width: 1rem; height: 1rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>RollRoute Berkeley</h1>
+    <p class="intro">Step-free routes around UC Berkeley that avoid steep hills and cobblestones, with rest stops along the way.</p>
+    <a class="back" href="/index.html">More tools: Read It, Find It</a>
+  </header>
+
+  <form id="form">
+    <div class="where">
+      <label class="field"><span><strong>From</strong></span>
+        <input id="from" type="text" list="places" placeholder="Building, place or address pin" autocomplete="off">
+      </label>
+      <button type="button" id="here" class="icon-btn" aria-label="Use my location">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>
+      </button>
+    </div>
+    <label class="field"><span><strong>To</strong></span>
+      <input id="to" type="text" list="places" placeholder="e.g. Doe Library" autocomplete="off">
+    </label>
+    <datalist id="places"></datalist>
+
+    <details>
+      <summary>Route options</summary>
+      <div class="opts">
+        <label class="field"><span><strong>Steepest slope I can handle</strong></span>
+          <select id="maxGrade">
+            <option value="0.05">Gentle: 5% (sidewalk standard)</option>
+            <option value="0.0833">Ramp: 8.3% (ADA ramp maximum)</option>
+            <option value="0.12">Strong: 12% (power chair)</option>
+          </select>
+        </label>
+        <label class="field"><span><strong>Rest stop every</strong></span>
+          <select id="restEvery">
+            <option value="100">330 ft</option>
+            <option value="200" selected>650 ft</option>
+            <option value="400">0.25 mi</option>
+            <option value="0">No rest stops</option>
+          </select>
+        </label>
+        <label class="check"><input id="avoidRough" type="checkbox" checked> Avoid cobblestones, brick and gravel</label>
+        <label class="check"><input id="preferOfficial" type="checkbox" checked> Prefer UC Berkeley's official wheelchair routes</label>
+        <label class="check"><input id="entrance" type="checkbox" checked> Arrive at an accessible entrance</label>
+      </div>
+    </details>
+
+    <button type="submit" class="primary" data-lock>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+      Find step-free route
+    </button>
+  </form>
+
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <div class="result">
+    <div id="map" role="region" aria-label="Map of the route. The same route is listed as text below."><p class="fallback">Loading map…</p></div>
+    <div class="maptools">
+      <label class="check"><input id="overlay" type="checkbox" checked> Official campus map</label>
+      <label>Opacity <input id="opacity" type="range" min="0.2" max="1" step="0.1" value="0.6"></label>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:#0F6E5F"></i>Official campus route</span>
+      <span><i style="background:#2563EB"></i>Other step-free path</span>
+      <span><i style="background:#D97706"></i>Caution</span>
+    </div>
+  </div>
+
+  <section id="results" hidden aria-label="Route" class="result" tabindex="-1">
+    <dl class="stats" id="stats"></dl>
+    <ol id="steps"></ol>
+    <div style="padding: 0 1.25rem 1.25rem">
+      <button type="button" id="read" class="ghost" style="width:100%">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+        Read directions aloud
+      </button>
+    </div>
+  </section>
+
+  <p class="credit">Campus routes and entrances traced from UC Berkeley's Wheelchair Users' Campus Guide (Disability Access &amp; Compliance, Aug 2026). Paths, surfaces, curbs and benches © OpenStreetMap contributors. Always check conditions on the ground.</p>
+
+  <section class="settings" aria-label="Settings">
+    <label class="switch">
+      <span><strong>Read directions aloud</strong>Turn off if you use VoiceOver</span>
+      <input id="speak" type="checkbox" role="switch">
+    </label>
+  </section>
+</main>
+
+<script src="/app.js"></script>
+<script type="module">
+import { loadGraph, planRoute, feet, distM } from "/route-core.js";
+
+const COLORS = { official: "#0F6E5F", path: "#2563EB", caution: "#D97706" };
+const ICONS = {
+  warn: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+  rest: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11h16"/><path d="M5 11V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v4"/><path d="M5 15h14"/><path d="M6 15v4"/><path d="M18 15v4"/></svg>',
+};
+let graph, map, overlay, drawn = [], spoken = "";
+const picked = { from: null, to: null }; // coordinates for "My location" and map pins
+
+setStatus("Loading accessible-route data…");
+const graphReady = fetch("/data/graph.json").then((r) => r.json()).then((g) => {
+  graph = loadGraph(g);
+  $("places").replaceChildren(...graph.places.map(([name]) => Object.assign(document.createElement("option"), { value: name })));
+  setStatus("");
+}).catch(() => setStatus("Couldn't load the route data. Check your connection and reload.", true));
+
+// --- Map (optional: directions still work as text if it fails) ---
+async function loadMap() {
+  try {
+    const { key, error } = await fetch("/api/maps-key").then((r) => r.json());
+    if (!key) throw new Error(error);
+    await new Promise((ok, fail) => {
+      window.__mapsReady = ok;
+      const s = document.createElement("script");
+      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=marker&loading=async&callback=__mapsReady`;
+      s.onerror = fail;
+      document.head.append(s);
+    });
+    map = new google.maps.Map($("map"), { center: { lat: 37.8719, lng: -122.2585 }, zoom: 16, mapId: "DEMO_MAP_ID", clickableIcons: false, streetViewControl: false });
+    const bounds = await fetch("/data/campus_map_bounds.json").then((r) => r.json());
+    overlay = new google.maps.GroundOverlay("/data/campus_map.webp", bounds, { opacity: +$("opacity").value, clickable: false });
+    if ($("overlay").checked) overlay.setMap(map);
+    map.addListener("click", (e) => setPin(e.latLng.lat(), e.latLng.lng()));
+  } catch (e) {
+    $("map").innerHTML = '<p class="fallback">The map isn’t available right now. Routes and directions still work below.</p>';
+  }
+}
+loadMap();
+$("overlay").onchange = (e) => overlay?.setMap(e.target.checked ? map : null);
+$("opacity").oninput = (e) => overlay?.setOpacity(+e.target.value);
+
+function setPin(lat, lng) {
+  const field = !$("from").value || document.activeElement === $("from") ? "from" : "to";
+  picked[field] = [lat, lng];
+  $(field).value = "Pin on map";
+  setStatus(`${field === "from" ? "Start" : "Destination"} set from the map.`);
+}
+
+$("here").onclick = () => {
+  if (!navigator.geolocation) return setStatus("Location isn't available on this device.", true);
+  setStatus("Finding you…");
+  navigator.geolocation.getCurrentPosition(
+    (p) => { picked.from = [p.coords.latitude, p.coords.longitude]; $("from").value = "My location"; setStatus(""); },
+    () => setStatus("I couldn't get your location. Allow location access, or type a starting place.", true),
+    { enableHighAccuracy: true, timeout: 10000 },
+  );
+};
+for (const f of ["from", "to"]) $(f).addEventListener("input", () => { picked[f] = null; });
+
+function resolve(field) {
+  if (picked[field]) return { at: picked[field], name: $(field).value };
+  const v = $(field).value.trim().toLowerCase();
+  const p = graph.places.find(([n]) => n.toLowerCase() === v) || graph.places.find(([n]) => n.toLowerCase().startsWith(v));
+  return v && p ? { at: [p[1], p[2]], name: p[0], place: true } : null;
+}
+
+// Nearest accessible entrance (traced red dot) within 90 m of a building's center.
+function entranceFor(at) {
+  let best = null, bd = 90;
+  for (const e of graph.entrances) { const d = distM(e, at); if (d < bd) { bd = d; best = e; } }
+  return best && [best[0], best[1]];
+}
+
+function pinEl(bg, html, label) {
+  const el = document.createElement("div");
+  el.className = "pin";
+  el.style.background = bg;
+  el.innerHTML = html;
+  el.setAttribute("aria-label", label);
+  el.title = label;
+  return el;
+}
+
+function draw(r, from, to) {
+  if (!map) return;
+  drawn.forEach((o) => (o.map !== undefined ? (o.map = null) : o.setMap(null)));
+  drawn = [];
+  const bounds = new google.maps.LatLngBounds();
+  for (const s of r.segments) {
+    const path = s.coords.map(([lat, lng]) => ({ lat, lng }));
+    path.forEach((p) => bounds.extend(p));
+    const color = s.caution ? COLORS.caution : s.official ? COLORS.official : COLORS.path;
+    drawn.push(new google.maps.Polyline({ map, path, strokeColor: "#fff", strokeWeight: 10, strokeOpacity: 0.9, zIndex: 1 }));
+    drawn.push(new google.maps.Polyline({ map, path, strokeColor: color, strokeWeight: 6, strokeOpacity: 1, zIndex: 2 }));
+  }
+  const M = google.maps.marker.AdvancedMarkerElement;
+  const add = (at, el) => drawn.push(new M({ map, position: { lat: at[0], lng: at[1] }, content: el, title: el.title }));
+  add(from, pinEl(COLORS.official, "A", "Start"));
+  add(to, pinEl("#111", "B", "Destination"));
+  r.restStops.forEach((s) => add(s.where, pinEl(COLORS.official, ICONS.rest, s.text)));
+  r.warnings.forEach((w) => add(w.where, pinEl(COLORS.caution, ICONS.warn, w.text)));
+  map.fitBounds(bounds, 48);
+}
+
+function render(r, toName) {
+  const pct = (x) => `${(x * 100).toFixed(1)}%`;
+  const stats = [
+    ["Distance", feet(r.distance)],
+    ["Time", `about ${Math.max(1, Math.round(r.minutes))} min`],
+    ["Steepest slope", r.hasElevation ? pct(r.steepest) : "not loaded yet"],
+    ["On official campus routes", `${Math.round(r.officialShare * 100)}%`],
+    ["Warnings", String(r.warnings.length)],
+    ["Rest stops", String(r.restStops.length)],
+  ];
+  $("stats").replaceChildren(...stats.map(([k, v]) => {
+    const div = document.createElement("div");
+    div.append(Object.assign(document.createElement("dt"), { textContent: k }), Object.assign(document.createElement("dd"), { textContent: v }));
+    return div;
+  }));
+
+  // Directions with warnings and rest stops slotted in by distance along the route.
+  const items = [];
+  let along = 0;
+  for (const d of r.directions) { items.push({ at: along, kind: "step", text: d.text }); along += d.length; }
+  r.warnings.forEach((w) => items.push({ at: w.at + 0.1, kind: "warn", text: w.text }));
+  r.restStops.forEach((s) => items.push({ at: s.at + 0.2, kind: "rest", text: `Rest stop: ${s.text}` }));
+  items.push({ at: along + 1, kind: "step", text: `Arrive at ${toName}.` });
+  items.sort((a, b) => a.at - b.at);
+  $("steps").replaceChildren(...items.map((it) => {
+    const li = document.createElement("li");
+    if (it.kind !== "step") { li.className = `note ${it.kind}`; li.innerHTML = ICONS[it.kind === "warn" ? "warn" : "rest"]; }
+    li.append(it.text);
+    return li;
+  }));
+  spoken = [`${feet(r.distance)}, about ${Math.max(1, Math.round(r.minutes))} minutes.`, ...items.map((i) => i.text)].join(" ");
+  $("results").hidden = false;
+}
+
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  unlockSpeech();
+  await graphReady;
+  if (!graph) return;
+  const from = resolve("from"), to = resolve("to");
+  if (!from || !to) {
+    setStatus(`Pick ${!from ? "a starting place" : "a destination"} from the list, use your location, or tap the map.`, true);
+    return $(!from ? "from" : "to").focus();
+  }
+  const o = { maxGrade: +$("maxGrade").value, restEvery: +$("restEvery").value, avoidRough: $("avoidRough").checked, preferOfficial: $("preferOfficial").checked };
+  let dest = to.at, destName = to.name;
+  if ($("entrance").checked && to.place) {
+    const ent = entranceFor(to.at);
+    if (ent) { dest = ent; destName = `the accessible entrance of ${to.name}`; }
+  }
+  const r = planRoute(graph, from.at, dest, o);
+  if (r.error) { setStatus(r.error, true); return say(r.error); }
+  setStatus("");
+  render(r, destName);
+  draw(r, from.at, dest);
+  say(`${feet(r.distance)}, about ${Math.max(1, Math.round(r.minutes))} minutes, ${r.warnings.length} warnings. Tap Read directions aloud for the full route.`);
+  $("results").focus(); // screen readers start at the route summary
+};
+$("read").onclick = () => { unlockSpeech(); say(spoken); };
+</script>
+</body>
+</html>

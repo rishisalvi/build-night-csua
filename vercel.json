@@ -1,3 +1,4 @@
 {
-  "functions": { "api/grocery.js": { "maxDuration": 300 } }
+  "functions": { "api/grocery.js": { "maxDuration": 300 } },
+  "rewrites": [{ "source": "/", "destination": "/route.html" }]
 }

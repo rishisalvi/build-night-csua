@@ -8,3 +8,5 @@ node_modules
 .cursor
 .impeccable
 .chrome-profile
+tools/.cache
+__pycache__
