@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Read It">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FBF7F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16130F" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>Read It</title>
+<style>
+  :root {
+    --bg: #FBF7F1; --surface: #FFFFFF; --text: #1E1A16; --muted: #5C544B; --border: #E4DCD0; --border-strong: #8C8073;
+    --primary: #0F6E5F; --on-primary: #FFFFFF; --primary-soft: #E1F0EA; --focus: #C2410C; --error: #B42318;
+    --shadow: 0 6px 20px rgb(60 45 25 / .10), 0 1px 3px rgb(60 45 25 / .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16130F; --surface: #221E19; --text: #F6F0E7; --muted: #C2B8AA; --border: #3A332B; --border-strong: #7A6F62;
+      --primary: #6FD8C3; --on-primary: #06231D; --primary-soft: #1D3631; --focus: #FFB077; --error: #FF8F80;
+      --shadow: 0 6px 20px rgb(0 0 0 / .35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 112.5%; font: -apple-system-body; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text); caret-color: var(--primary);
+    font-family: -apple-system, system-ui, sans-serif; font-size: 1.1rem; line-height: 1.5;
+    padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+  }
+  ::selection { background: var(--primary); color: var(--on-primary); }
+  main { max-width: 40rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem; }
+  h1 { font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; margin: .5rem 0 .25rem; }
+  h2 { font-size: 1.45rem; line-height: 1.2; margin: 0; }
+  .intro, .fine { color: var(--muted); margin: 0; }
+  .intro { max-width: 38ch; }
+  svg { width: 1.4em; height: 1.4em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  button, .tabs button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; border: 0; -webkit-tap-highlight-color: transparent;
+    display: inline-flex; align-items: center; justify-content: center; gap: .6rem; min-height: 3.5rem;
+    padding: .75rem 1.25rem; border-radius: 999px; transition: transform .15s cubic-bezier(.2,.8,.2,1), background-color .2s; }
+  button:active:not(:disabled) { transform: scale(.97); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .tabs button { background: transparent; border: 2px solid var(--border-strong); }
+  .tabs button[aria-selected="true"] { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+  #scan { flex-direction: column; gap: .35rem; width: 100%; min-height: 9.5rem; border-radius: 1.75rem;
+    background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow); padding: 1.25rem; }
+  #scan svg { width: 2.75rem; height: 2.75rem; }
+  #scan .big { font-size: 1.35rem; font-weight: 700; }
+  #scan .small { font-weight: 500; font-size: .95rem; }
+  #status, #banner { margin: 0; color: var(--muted); }
+  #banner:empty { display: none; }
+  #status.error, .warn-text { color: var(--error); font-weight: 600; }
+  .spinner { width: 1.2em; height: 1.2em; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--primary);
+    animation: spin .8s linear infinite; display: none; vertical-align: -0.15em; margin-right: .4rem; }
+  body[data-busy] .spinner { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } button { transition: none; } }
+  .result { background: var(--surface); border: 1px solid var(--border); border-radius: 1.5rem; box-shadow: var(--shadow); overflow: hidden; }
+  #preview { display: block; width: 100%; max-height: 14rem; object-fit: cover; background: var(--border); }
+  #answer, #detail { margin: 0; padding: 1.25rem; font-size: 1.25rem; line-height: 1.5; white-space: pre-wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 1.5rem; scroll-margin: 1.25rem; }
+  #answer:empty, #detail:empty { display: none; }
+  form { display: flex; gap: .6rem; }
+  input[type=text] { font: inherit; flex: 1; min-width: 0; min-height: 3.5rem; padding: 0 1.25rem; border-radius: 999px;
+    border: 2px solid var(--border-strong); background: var(--surface); color: var(--text); }
+  input[type=text]::placeholder { color: var(--muted); }
+  input[type=text]:focus-visible { border-color: var(--primary); outline-offset: 2px; }
+  .send { width: 3.5rem; padding: 0; background: var(--primary); color: var(--on-primary); flex: none; }
+  .wide { background: var(--primary-soft); color: var(--text); width: 100%; }
+  .wide svg { color: var(--primary); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .ghost { background: transparent; border: 2px solid var(--border-strong); }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    padding-top: 1.25rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 1rem; }
+  .switch strong { display: block; color: var(--text); font-size: 1.1rem; }
+  .switch input, .checks input { width: 1.5rem; height: 1.5rem; accent-color: var(--primary); flex: none; }
+  .panel { display: flex; flex-direction: column; gap: 1rem; }
+  .rows { display: flex; flex-direction: column; gap: .55rem; }
+  .row { width: 100%; border-radius: 1.25rem; background: var(--surface); border: 1px solid var(--border);
+    min-height: 4.5rem; padding: .85rem 1.1rem; justify-content: space-between; text-align: left; box-shadow: var(--shadow); }
+  .row .name { font-weight: 700; display: block; }
+  .row .meta { display: block; font-weight: 500; color: var(--muted); font-size: .95rem; }
+  .row.warn { border-color: var(--error); }
+  .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .chip { min-height: 2.75rem; padding: .4rem 1rem; background: transparent; border: 2px solid var(--border-strong); white-space: nowrap; }
+  .chip[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+  fieldset { border: 1px solid var(--border); border-radius: 1.25rem; margin: 0; padding: .4rem 1rem 1rem; background: var(--surface); }
+  legend { font-weight: 700; padding: 0 .3rem; }
+  .checks { display: flex; flex-direction: column; }
+  .checks label { display: flex; align-items: center; gap: .75rem; min-height: 3rem; font-weight: 600; }
+  .back { align-self: flex-start; background: transparent; border: 2px solid var(--border-strong); }
+  footer { color: var(--muted); font-size: .95rem; }
+  footer a { color: var(--primary); font-weight: 650; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Read It</h1>
+    <p class="intro">Look up a chain menu, or photograph a paper menu, nutrition label, or medicine bottle. I read the part that matters out loud.</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="How to read">
+    <button id="tab-menus" type="button" role="tab" aria-selected="true" aria-controls="menus">Menus</button>
+    <button id="tab-camera" type="button" role="tab" aria-selected="false" aria-controls="camera">Camera</button>
+  </div>
+
+  <p id="banner" role="status"></p>
+  <p id="status" role="status" hidden><span class="spinner" aria-hidden="true"></span><span id="status-text"></span></p>
+
+  <section id="menus" class="panel" role="tabpanel" aria-labelledby="tab-menus">
+    <p id="diet-summary" class="fine">Not skipping any allergens yet.</p>
+    <button id="diet-open" type="button" class="ghost">Allergies and diet</button>
+    <div id="diet" hidden>
+      <fieldset>
+        <legend>Skip food that contains</legend>
+        <div class="checks" id="avoid-list">
+          <label><input type="checkbox" value="milk"> Milk</label>
+          <label><input type="checkbox" value="eggs"> Eggs</label>
+          <label><input type="checkbox" value="fish"> Fish</label>
+          <label><input type="checkbox" value="shellfish"> Shellfish</label>
+          <label><input type="checkbox" value="tree_nuts"> Tree nuts</label>
+          <label><input type="checkbox" value="peanuts"> Peanuts</label>
+          <label><input type="checkbox" value="wheat"> Wheat</label>
+          <label><input type="checkbox" value="soy"> Soy</label>
+          <label><input type="checkbox" value="sesame"> Sesame</label>
+          <label><input type="checkbox" value="gluten"> Gluten</label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Show only</legend>
+        <div class="checks">
+          <label><input type="radio" name="diet" value="any" checked> Everything that passes the allergy check</label>
+          <label><input type="radio" name="diet" value="vegetarian"> Vegetarian items the chain has marked</label>
+          <label><input type="radio" name="diet" value="vegan"> Vegan items the chain has marked</label>
+          <label><input type="checkbox" id="lower-sodium"> 600 milligrams of sodium or less</label>
+          <label><input type="checkbox" id="higher-protein"> 20 grams of protein or more</label>
+        </div>
+      </fieldset>
+      <button id="diet-done" type="button">Done</button>
+    </div>
+
+    <section id="home" class="panel" aria-label="Find a restaurant">
+      <div id="saved-block" class="panel" hidden>
+        <h2>On this phone</h2>
+        <div id="saved-list" class="rows"></div>
+      </div>
+      <form id="find">
+        <input id="find-q" type="text" placeholder="Restaurant or dish" aria-label="Restaurant or dish" autocomplete="off" enterkeyhint="search">
+        <button type="submit" class="send" aria-label="Search">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
+      </form>
+      <button id="find-mic" type="button" class="wide">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg>
+        Search out loud
+      </button>
+      <div id="home-list" class="rows" aria-live="polite"></div>
+    </section>
+
+    <section id="menu-view" class="panel" hidden aria-live="off">
+      <button id="back" type="button" class="back">All restaurants</button>
+      <h2 id="menu-title"></h2>
+      <p id="menu-meta" class="fine"></p>
+      <div class="pair">
+        <button id="read-summary" type="button" class="ghost">Read a summary</button>
+        <button id="read-list" type="button" class="ghost">Read this list</button>
+      </div>
+      <p id="detail" aria-live="assertive"></p>
+      <div id="sizes" class="rows"></div>
+      <button id="read-ingredients" type="button" class="ghost" hidden>Read the ingredient list</button>
+      <div id="cats" class="chips" role="group" aria-label="Menu sections"></div>
+      <button id="unknown-toggle" type="button" class="ghost" hidden aria-pressed="false">Include dishes that don't say</button>
+      <div id="item-list" class="rows"></div>
+      <button id="menu-mic" type="button" class="wide">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg>
+        Ask about this menu
+      </button>
+    </section>
+  </section>
+
+  <section id="camera" class="panel" role="tabpanel" aria-labelledby="tab-camera" hidden>
+    <p class="fine">For a paper menu, a label, or a medicine bottle. This needs a connection. I only read what is in the photo.</p>
+    <button id="scan" type="button" data-lock>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+      <span class="big" id="scan-label">Take a photo</span>
+      <span class="small">Paper menus · Labels · Medicine</span>
+    </button>
+    <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+    <div class="result" id="result" hidden>
+      <img id="preview" alt="Your photo">
+      <p id="answer" aria-live="polite"></p>
+    </div>
+    <section id="followup" hidden aria-label="Ask about this photo">
+      <form id="ask-form">
+        <input id="q" type="text" placeholder="Ask about it…" aria-label="Ask a question about this photo" autocomplete="off" enterkeyhint="send">
+        <button type="submit" class="send" aria-label="Ask" data-lock>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+        </button>
+      </form>
+      <button id="mic" type="button" class="wide" data-lock>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg>
+        Ask out loud
+      </button>
+      <div class="pair">
+        <button id="repeat" type="button" class="ghost">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+          Repeat
+        </button>
+        <button id="stop" type="button" class="ghost">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+          Stop
+        </button>
+      </div>
+    </section>
+  </section>
+
+  <label class="switch">
+    <span><strong>Read answers aloud</strong>Turn off if you use VoiceOver</span>
+    <input id="speak" type="checkbox" role="switch">
+  </label>
+
+  <footer>
+    <p>Chain menus, calories, and allergens are from <a id="credit" href="https://healthyfastfood.org">HealthyFastFood</a>. About 270 US chains. If an allergen is missing, that does not mean the food is free of it. Confirm with the restaurant, especially for a medical allergy. A menu you open is kept on this phone for 30 days so you can read it offline. Independent restaurants and paper menus use the camera.</p>
+  </footer>
+</main>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
