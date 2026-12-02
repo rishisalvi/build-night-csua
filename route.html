@@ -31,6 +31,7 @@
 
   #map { height: min(55vh, 30rem); background: var(--border); z-index: 0; }
   .leaflet-container { font: inherit; }
+  .leaflet-overlay-pane svg { width: revert; height: revert; fill: revert; stroke: revert; stroke-width: revert; }
   .pin { pointer-events: auto; }
   #map .fallback { display: grid; place-items: center; height: 100%; padding: 2rem; text-align: center; color: var(--muted); }
   .maptools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; padding: .75rem 1.25rem; font-size: .95rem; }
