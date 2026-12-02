@@ -111,7 +111,7 @@
   <div class="result">
     <div id="map" role="region" aria-label="Map of the route. The same route is listed as text below."><p class="fallback">Loading map…</p></div>
     <div class="maptools">
-      <label class="check"><input id="overlay" type="checkbox" checked> Official campus map</label>
+      <label class="check"><input id="overlay" type="checkbox"> Official campus PDF overlay</label>
       <label>Opacity <input id="opacity" type="range" min="0.2" max="1" step="0.1" value="0.6"></label>
     </div>
     <div class="legend" aria-hidden="true">
@@ -167,9 +167,12 @@ async function loadMap() {
     if (!window.L) throw new Error("map library not loaded");
     $("map").textContent = "";
     map = L.map("map", { zoomControl: true }).setView([37.8719, -122.2585], 16);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png", {
+      subdomains: "abcd",
+      detectRetina: true,
+      maxZoom: 20,
+      maxNativeZoom: 20,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
     }).addTo(map);
     map.on("click", (e) => setPin(e.latlng.lat, e.latlng.lng));
     try {
