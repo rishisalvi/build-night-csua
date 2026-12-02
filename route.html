@@ -9,9 +9,9 @@
 <meta name="theme-color" content="#FBF7F1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#16130F" media="(prefers-color-scheme: dark)">
 <title>RollRoute Berkeley</title>
-<link rel="stylesheet" href="/base.css">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="./base.css">
+<link rel="stylesheet" href="./vendor/leaflet.css">
+<script src="./vendor/leaflet.js"></script>
 <style>
   main { max-width: 40rem; }
   form { flex-direction: column; gap: 1rem; }
@@ -142,9 +142,9 @@
   </section>
 </main>
 
-<script src="/app.js"></script>
+<script src="./app.js"></script>
 <script type="module">
-import { loadGraph, planRoute, feet, distM } from "/route-core.js";
+import { loadGraph, planRoute, feet, distM } from "./route-core.js";
 
 const COLORS = { official: "#0F6E5F", path: "#2563EB", caution: "#D97706" };
 const ICONS = {
@@ -155,27 +155,33 @@ let graph, map, overlay, drawn = [], spoken = "";
 const picked = { from: null, to: null }; // coordinates for "My location" and map pins
 
 setStatus("Loading accessible-route data…");
-const graphReady = fetch("/data/graph.json").then((r) => r.json()).then((g) => {
+const graphReady = fetch("./data/graph.json").then((r) => r.json()).then((g) => {
   graph = loadGraph(g);
   $("places").replaceChildren(...graph.places.map(([name]) => Object.assign(document.createElement("option"), { value: name })));
   setStatus("");
 }).catch(() => setStatus("Couldn't load the route data. Check your connection and reload.", true));
 
-// --- Map: Leaflet + OpenStreetMap tiles (no API key). Directions still work as text if the map fails. ---
+// --- Map: vendored Leaflet + OpenStreetMap tiles (no API key, no CDN). Directions still work as text if the map fails. ---
 async function loadMap() {
   try {
     if (!window.L) throw new Error("map library not loaded");
+    $("map").textContent = "";
     map = L.map("map", { zoomControl: true }).setView([37.8719, -122.2585], 16);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
-    const bounds = await fetch("/data/campus_map_bounds.json").then((r) => r.json());
-    overlay = L.imageOverlay("/data/campus_map.webp", [[bounds.south, bounds.west], [bounds.north, bounds.east]], { opacity: +$("opacity").value, interactive: false });
-    if ($("overlay").checked) overlay.addTo(map);
     map.on("click", (e) => setPin(e.latlng.lat, e.latlng.lng));
+    try {
+      const bounds = await fetch("./data/campus_map_bounds.json").then((r) => r.json());
+      overlay = L.imageOverlay("./data/campus_map.webp", [[bounds.south, bounds.west], [bounds.north, bounds.east]], { opacity: +$("opacity").value, interactive: false });
+      if ($("overlay").checked) overlay.addTo(map);
+    } catch {}
   } catch (e) {
-    $("map").innerHTML = '<p class="fallback">The map isn’t available right now. Routes and directions still work below.</p>';
+    const p = document.createElement("p");
+    p.className = "fallback";
+    p.textContent = `The map isn’t available right now (${e?.message || "unknown error"}). Routes and directions still work below.`;
+    $("map").replaceChildren(p);
   }
 }
 loadMap();
