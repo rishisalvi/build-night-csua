@@ -64,6 +64,9 @@ with sync_playwright() as p:
     page.goto(URL)
     page.evaluate('window.__spoken = []; speechSynthesis.speak = u => { __spoken.push(u.text); setTimeout(() => u.onend && u.onend(), 0); }; 0')   # trailing 0: don't let Playwright call the function
     spoken = lambda: page.evaluate('__spoken')
+    # Fake speech recognition, so the test can play what the mic "hears" through voice.js.
+    page.evaluate('''window.SpeechRecognition = window.webkitSpeechRecognition = class { constructor() { window.__sr = this; } start() {} stop() {} };
+      window.__mic = (text, isFinal) => __sr.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: text, confidence: 0.9 }], { isFinal })] }); 0''')
     code = '\n'.join(open(os.path.join(DIR, f)).read() for f in ['page.js', 'voice.js', 'brain.js', 'ui.js', 'overlay.js'])   # same bundle as install.html
     cfg = json.dumps(dict(key='test-key', name='Test User', email='test@example.com', phone='', address=''))
     page.add_script_tag(content=f'(()=>{{{code}\nwindow.__talk?__talk.close():startOverlay({cfg})}})()')   # same wrapper as install.html
@@ -104,11 +107,29 @@ with sync_playwright() as p:
     page.wait_for_function('document.getElementById("result").textContent.startsWith("Order placed")', timeout=10000)
     print(page.text_content('#result'))
 
+    # Barge-in: while Roger is talking, only "Roger" gets through, and it cuts him off.
+    page.evaluate('''window.__cancelled = 0;
+      speechSynthesis.speak = u => { __spoken.push(u.text); u.onstart && u.onstart(); };   // keeps "talking" until cancelled
+      speechSynthesis.cancel = () => { __cancelled++; }; 0''')
+    page.evaluate('__talk.say("This is a long description of the page that goes on and on.")')
+    page.evaluate('__mic("description of the page that goes on", true)')   # his own voice / chatter: ignored
+    assert page.evaluate('__cancelled') == 0
+    n = len(requests)
+    page.evaluate('__mic("roger", false)')
+    assert page.evaluate('__cancelled') == 1, 'saying Roger stops him talking'
+    page.evaluate("__mic(\"roger what's on this page echo\", true)")
+    page.wait_for_function('__spoken.filter(t => t.startsWith("This is Cozy Threads")).length === 2', timeout=10000)
+    assert len(requests) == n + 1, 'the interrupting command ran'
+    page.evaluate('__talk.say("Say Roger, then what you want.")')   # a line that says his name...
+    page.evaluate('__mic("roger", false)')
+    assert page.evaluate('__cancelled') == 1, '...can not be cut off by his own voice'
+    page.evaluate('speechSynthesis.speak = u => { __spoken.push(u.text); setTimeout(() => u.onend && u.onend(), 0); }; 0')
+
     page.evaluate('__talk.hear("roger stop echo")')
     assert page.evaluate('!window.__talk'), 'saying stop closes the agent'
     assert not errors, errors
     assert not mock_errors, mock_errors
-    assert len(requests) == 6, len(requests)
+    assert len(requests) == 7, len(requests)
     for line in ['Chose L for Size.', 'Clicked Add to cart.', 'Typed SAVE10 into Promo code.', 'Done.', 'Goodbye.']:
         assert line in spoken(), f'should say {line!r}; said {spoken()}'
     print('ok')

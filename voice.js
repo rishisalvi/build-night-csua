@@ -3,7 +3,9 @@ function makeVoice({ onFinal, onInterim, onChange, bars }) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const MIN_CONFIDENCE = 0.45;
   let rec = null, listening = false, blocked = false, meter = null, actx = null;
-  let speaking = 0, lastSpoke = 0, speechOn = true;
+  let lastSpoke = 0, speechOn = true, current = '';
+  const pending = new Set();   // utterances queued or playing
+  const WAKE = /\b(roger|rodger)\b/i;
   // Roger is a guy: pick a male English voice. Voice names differ by OS, so try known ones in order.
   const MALE = ['Google UK English Male', 'Aaron', 'Evan', 'Tom', 'Alex', 'Nathan', 'Daniel', 'Arthur', 'Oliver', 'Fred',
     'Microsoft Guy', 'Microsoft David', 'Microsoft Mark', 'Microsoft Ryan', 'Microsoft Andrew', 'Microsoft Christopher'];
@@ -15,7 +17,13 @@ function makeVoice({ onFinal, onInterim, onChange, bars }) {
   };
   if (window.speechSynthesis) { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); }
   // Don't hear our own voice as a command (it often says "Roger" and "echo"). Recognition lags, so keep a margin after.
-  const muted = () => speaking > 0 || window.speechSynthesis?.speaking || Date.now() - lastSpoke < 1000;
+  const muted = () => pending.size > 0 || window.speechSynthesis?.speaking || Date.now() - lastSpoke < 1000;
+  // Barge-in: saying "Roger" while Roger talks stops him. Not while the line itself says "Roger", or he'd hear himself.
+  const canBargeIn = () => !WAKE.test(current);
+  function hush() {
+    pending.clear(); current = ''; lastSpoke = 0;
+    window.speechSynthesis?.cancel();
+  }
 
   function start() {
     if (!SR) return onChange();
@@ -23,8 +31,11 @@ function makeVoice({ onFinal, onInterim, onChange, bars }) {
     rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || 'en-US';
     rec.onresult = e => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (muted()) continue;
         const res = e.results[i], alt = res[0];
+        if (muted()) {
+          if (!(canBargeIn() && WAKE.test(alt.transcript))) continue;   // only "Roger" gets through while talking
+          hush();
+        }
         // Background noise: drop finals the recognizer itself isn't sure about (Chrome reports 0 when it has no score).
         if (res.isFinal && alt.confidence > 0 && alt.confidence < MIN_CONFIDENCE) continue;
         res.isFinal ? onFinal(alt.transcript) : onInterim(alt.transcript);
@@ -48,9 +59,9 @@ function makeVoice({ onFinal, onInterim, onChange, bars }) {
     u.rate = 1.05;
     if (maleVoice) u.voice = maleVoice;
     u.pitch = maleVoice ? 1 : 0.8;
-    speaking++;
-    let done = false;
-    const end = () => { if (!done) { done = true; speaking--; lastSpoke = Date.now(); } };
+    pending.add(u);
+    const end = () => { if (pending.delete(u)) { lastSpoke = Date.now(); if (current === text) current = ''; } };   // no-op after hush()
+    u.onstart = () => { current = text; };
     u.onend = u.onerror = end;
     setTimeout(end, 3000 + text.length * 90);   // Chrome sometimes never fires onend
     speechSynthesis.speak(u);
@@ -96,6 +107,6 @@ function makeVoice({ onFinal, onInterim, onChange, bars }) {
     if (meter) { cancelAnimationFrame(meter.raf); meter.stream.getTracks().forEach(t => t.stop()); meter.ctx.close(); meter = null; }
   }
 
-  return { start, pause, speak, chime, close, setSpeech: on => { speechOn = on; },
+  return { start, pause, speak, hush, chime, close, setSpeech: on => { speechOn = on; },
     get listening() { return listening; }, get blocked() { return blocked; }, get supported() { return !!SR; } };
 }

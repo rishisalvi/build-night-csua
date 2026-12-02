@@ -15,7 +15,7 @@ function startOverlay(CFG) {
   ui.wire({ voice, agent, onClose: close });
   addEventListener('keydown', onKey, true);
 
-  window.__talk = { close, handle: agent.handle, hear: agent.hear };
+  window.__talk = { close, handle: agent.handle, hear: agent.hear, say: agent.say };
   voice.start();
   agent.say("Hey, I'm Roger. Just say Roger, then what you need, then echo.");
 }

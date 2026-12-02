@@ -3,7 +3,7 @@ const MODEL = 'claude-haiku-5-5';
 const MAX_ROUNDS = 5;   // plan -> act -> re-read page, at most this many times per command
 
 const systemPrompt = profile => `You are Roger, a voice assistant that operates web pages for people who can't use a mouse or can't see the screen. They speak a command; you choose which page elements to click or type into, or answer questions about the page.
-Your personality: a friendly, laid-back guy. Talk casually and warmly, like a helpful buddy ("Got it.", "You got it.", "Nice, that's in your cart."), but stay short and clear: the user may rely on your voice alone.
+Your personality: a friendly, laid-back guy. Talk casually and warmly, like a helpful buddy ("Got it.", "You got it.", "Nice, that's in your cart."), but stay short and clear: the user may rely on your voice alone. Never say your own name or the word "echo" in say (they are voice commands).
 The command is speech-to-text and may include stray background speech or noise: act only on the part that is a request about this page.
 You get: the command, actions already taken for it, the page's headings and text, and a numbered list of its interactive elements (label, value, and nearby text).
 Rules:
@@ -63,9 +63,11 @@ async function callClaude(key, body) {
   } catch (e) { return { netError: String(e) }; }
 }
 
-const HELP = "I'm Roger. Start with Roger and end with echo. You can say: what's on this page, or what are my options. " +
+// Avoid the word "Roger" in spoken lines: a line containing it can't be interrupted (he'd hear himself).
+const HELP = "Start with my name and end with echo. You can ask what's on this page, or what my options are. " +
   "Click, choose, or fill things in, like add the blue one to my cart. Read the reviews. Switch to my email tab. " +
-  "Open a new tab and search for pizza near me. Go back. Say redo to start over, and Roger, stop, echo to close me.";
+  "Open a new tab and search for pizza near me. Go back. Say redo to start over. To close me, say my name, stop, echo. " +
+  "And if I'm talking too much, just say my name to cut me off.";
 
 // page: { snapshot(), run(step), highlightIds(ids, text) }, all async. getConfig: async () => { key, name, email, phone, address }.
 // Voice commands: "Roger" starts recording, "echo" sends it, "redo" clears it and keeps recording. Speech without "Roger" is ignored.
@@ -78,7 +80,9 @@ function makeAgent({ page, getConfig, ui, voice, onStop }) {
   const YES = /^(yes|yeah|yep|yup|sure|confirm|do it|go ahead|ok(ay)?)\b/i;
   const YES_NO = /^(yes|yeah|yep|yup|sure|confirm|do it|go ahead|ok(ay)?|no|nope|cancel)[.!]?$/i;
   const RECORD_TIMEOUT = 20000;   // cancel if "echo" never comes
-  let busy = false, pendingConfirm = null, recording = false, draft = '', timer = 0;
+  let busy = false, pendingConfirm = null, recording = false, draft = '', timer = 0, abort = false;
+  const STOPPED = 'Stopped.';
+  const check = () => { if (abort) throw new Error(STOPPED); };
 
   function status() {
     ui.status(busy ? 'Working…' : pendingConfirm ? 'Say “yes” to confirm or “no” to cancel'
@@ -113,6 +117,7 @@ function makeAgent({ page, getConfig, ui, voice, onStop }) {
     for (let round = startRound; round < MAX_ROUNDS; round++) {
       if (!plan) {
         plan = await ask(cmd, history);
+        check();
         ui.understood(plan.understood);
         say(plan.say);
         if (!plan.steps.length) return;
@@ -126,6 +131,7 @@ function makeAgent({ page, getConfig, ui, voice, onStop }) {
       }
       ui.status('Working…', 'work');
       for (const s of plan.steps) {
+        check();
         const r = await page.run(s);
         say(r.desc);   // narrate every step, so it's clear without seeing the screen
         history.push(`${s.action} [${s.id}] "${r.name}"${s.text ? ' text="' + s.text + '"' : ''}`);
@@ -147,13 +153,17 @@ function makeAgent({ page, getConfig, ui, voice, onStop }) {
     if (pendingConfirm) {
       const go = pendingConfirm; pendingConfirm = null;
       if (YES.test(cmd)) job = go;
-      else { say('Okay, cancelled.'); return status(); }
+      else if (YES_NO.test(cmd)) { say('Okay, cancelled.'); return status(); }
+      else job = () => loop(cmd, [], 0, null);   // a new request instead of yes/no: drop the old one, do this
     } else if (/^(stop|close|quit|exit|goodbye)( listening| agent| roger)?[.!]?$/i.test(cmd)) { say('Goodbye.'); return onStop(); }
     else if (/^(help|commands|what can (you|i) (do|say))[.?!]?$/i.test(cmd)) return say(HELP);
     else job = () => loop(cmd, [], 0, null);
-    busy = true; status();
+    busy = true; abort = false; status();
     try { await job(); }
-    catch (e) { ui.log('err', e.message); voice.speak('Sorry. ' + e.message); }
+    catch (e) {
+      if (e.message === STOPPED) ui.log('step', 'Stopped the last task.');
+      else { ui.log('err', e.message); voice.speak('Sorry. ' + e.message); }
+    }
     finally { busy = false; status(); }
   }
 
@@ -165,7 +175,8 @@ function makeAgent({ page, getConfig, ui, voice, onStop }) {
   // Final speech from the mic.
   function hear(raw) {
     let t = norm(raw);
-    if (!t || busy) return;
+    if (!t) return;
+    if (busy) { if (!WAKE.test(t)) return; abort = true; }   // "Roger" overrides whatever he's doing
     if (!recording && pendingConfirm && YES_NO.test(t)) return handle(t);   // a bare yes/no answers "confirm?"
     while (t) {
       if (!recording) {
@@ -184,11 +195,14 @@ function makeAgent({ page, getConfig, ui, voice, onStop }) {
       const cmd = draft.replace(/[\s.,!?]+$/, '');   // "place my order." -> "place my order"
       recording = false; draft = ''; clearTimeout(timer); voice.chime('end');
       showDraft(); status();
-      return cmd ? handle(cmd) : say("I didn't catch a request. Say Roger, then what you want, then echo.");
+      return cmd ? handle(cmd) : say("I didn't catch a request. Say my name, then what you want, then echo.");
     }
     if (recording) { showDraft(); arm(); }
   }
-  const hearInterim = t => { if (!busy && recording) showDraft(norm(t)); };
+  const hearInterim = t => {
+    if (busy && WAKE.test(t)) abort = true;
+    if (recording) showDraft(norm(t));
+  };
 
   return { handle, hear, hearInterim, status, say, get busy() { return busy; } };
 }
