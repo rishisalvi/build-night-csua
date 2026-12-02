@@ -129,6 +129,7 @@
   </div>
 
   <section id="results" hidden aria-label="Route" class="result" tabindex="-1">
+    <p id="why" class="credit" style="padding: 1rem 1.25rem 0; font-size: 1rem; line-height: 1.45" hidden></p>
     <dl class="stats" id="stats"></dl>
     <ol id="steps"></ol>
     <div style="padding: 0 1.25rem 1.25rem">
@@ -198,11 +199,31 @@ loadMap();
 $("overlay").onchange = (e) => { if (!overlay || !map) return; e.target.checked ? overlay.addTo(map) : map.removeLayer(overlay); };
 $("opacity").oninput = (e) => overlay?.setOpacity(+e.target.value);
 
+function clearDrawn() {
+  if (!map) return;
+  drawn.forEach((o) => map.removeLayer(o));
+  drawn = [];
+}
+
+function drawPins() {
+  for (const field of ["from", "to"]) {
+    if (!picked[field] || !map) continue;
+    const isStart = field === "from";
+    drawn.push(L.marker(picked[field], {
+      icon: pinIcon(isStart ? COLORS.official : "#111", isStart ? "A" : "B", isStart ? "Start" : "Destination"),
+      title: isStart ? "Start" : "Destination",
+      keyboard: false,
+    }).addTo(map));
+  }
+}
+
 function setPin(lat, lng) {
   const field = !$("from").value || document.activeElement === $("from") ? "from" : "to";
   picked[field] = [lat, lng];
-  $(field).value = "Pin on map";
-  setStatus(`${field === "from" ? "Start" : "Destination"} set from the map.`);
+  $(field).value = `${field === "from" ? "Start" : "Destination"} pin · tap map to move`;
+  clearDrawn();
+  drawPins();
+  setStatus(`${field === "from" ? "Start" : "Destination"} pin placed on the map. Tap again to move it.`);
 }
 
 $("here").onclick = () => {
@@ -273,8 +294,7 @@ function pinIcon(bg, html, label) {
 
 function draw(r, from, to) {
   if (!map) return;
-  drawn.forEach((o) => map.removeLayer(o));
-  drawn = [];
+  clearDrawn();
   const latlngs = [];
   for (const s of r.segments) {
     const path = s.coords.map(([lat, lng]) => [lat, lng]);
@@ -291,7 +311,7 @@ function draw(r, from, to) {
   if (latlngs.length) map.fitBounds(latlngs, { padding: [24, 24] });
 }
 
-function render(r, toName) {
+function render(r, toName, meta = {}) {
   const pct = (x) => `${(x * 100).toFixed(1)}%`;
   const stats = [
     ["Distance", feet(r.distance)],
@@ -306,6 +326,21 @@ function render(r, toName) {
     div.append(Object.assign(document.createElement("dt"), { textContent: k }), Object.assign(document.createElement("dd"), { textContent: v }));
     return div;
   }));
+
+  const why = $("why");
+  const where = r.hasElevation ? ` at ${feet(r.steepestAt)} along the route` : "";
+  const rest = r.restStops[0] ? ` First rest stop at ${feet(r.restStops[0].at)}.` : " No rest stop is needed on this route.";
+  const entrance = meta.destLabel ? ` Destination: ${meta.destLabel}.` : "";
+  const rough = r.roughWarnings ? `${r.roughWarnings} rough-surface warning${r.roughWarnings === 1 ? "" : "s"}. ` : "";
+  why.textContent = [
+    `Steepest slope: ${r.hasElevation ? pct(r.steepest) : "not loaded yet"}${where}.`,
+    `${Math.round(r.officialShare * 100)}% uses official campus routes.`,
+    rough.trim(),
+    `${r.warnings.length} warning${r.warnings.length === 1 ? "" : "s"}.`,
+    rest.trim(),
+    entrance.trim(),
+  ].filter(Boolean).join(" ");
+  why.hidden = false;
 
   // Directions with warnings and rest stops slotted in by distance along the route.
   const items = [];
@@ -325,27 +360,42 @@ function render(r, toName) {
   $("results").hidden = false;
 }
 
-async function computeRoute({ speak = true, focus = true } = {}) {
+async function computeRoute({ speak = true, focus = true, updated = false } = {}) {
   await graphReady;
   if (!graph) return;
   const from = resolve("from"), to = resolve("to");
   if (!from || !to) {
+    clearDrawn();
+    drawPins();
     setStatus(`Couldn't match ${!from ? "your starting place" : "your destination"}. Pick a suggestion, use your location, or tap the map.`, true);
     if (focus) $(!from ? "from" : "to").focus();
     return;
   }
   const o = { maxGrade: +$("maxGrade").value, restEvery: +$("restEvery").value, avoidRough: $("avoidRough").checked, preferOfficial: $("preferOfficial").checked };
-  let dest = to.at, destName = to.name;
+  let dest = to.at, destName = to.name, destLabel = to.name;
   if ($("entrance").checked && to.place) {
     const ent = entranceFor(to.at);
-    if (ent) { dest = ent; destName = `the accessible entrance of ${to.name}`; }
+    if (ent) {
+      dest = ent;
+      destName = `the accessible entrance of ${to.name}`;
+      destLabel = `the accessible entrance of ${to.name}`;
+    }
   }
   const r = planRoute(graph, from.at, dest, o);
-  if (r.error) { setStatus(r.error, true); if (speak) say(r.error); return; }
+  if (r.error) {
+    clearDrawn();
+    drawPins();
+    setStatus(r.error, true);
+    if (speak) say(r.error);
+    return;
+  }
   hasRoute = true;
-  if (from.matched || to.matched) setStatus(`Route: ${from.name} → ${to.name}`);
+  const gradeLabel = $("maxGrade").selectedOptions[0]?.textContent || `${Math.round(o.maxGrade * 1000) / 10}%`;
+  const routeSettings = `${gradeLabel}, ${o.restEvery ? `rest every ${feet(o.restEvery)}` : "no rest stops"}, ${o.avoidRough ? "rough surfaces avoided" : "rough surfaces allowed"}, ${o.preferOfficial ? "official routes preferred" : "official routes not preferred"}`;
+  if (updated) setStatus(`Route updated: ${routeSettings}.`);
+  else if (from.matched || to.matched) setStatus(`Route: ${from.name} → ${to.name}`);
   else setStatus("");
-  render(r, destName);
+  render(r, destName, { destLabel });
   draw(r, from.at, dest);
   if (speak) say(`${feet(r.distance)}, about ${Math.max(1, Math.round(r.minutes))} minutes, ${r.warnings.length} warnings. Tap Read directions aloud for the full route.`);
   if (focus) $("results").focus(); // screen readers start at the route summary
@@ -358,7 +408,7 @@ $("form").onsubmit = async (e) => {
   await computeRoute({ speak: true, focus: true });
 };
 for (const id of ["maxGrade", "restEvery", "avoidRough", "preferOfficial", "entrance"]) {
-  $(id).addEventListener("change", () => { if (hasRoute) computeRoute({ speak: false, focus: false }); });
+  $(id).addEventListener("change", () => { if (hasRoute) computeRoute({ speak: false, focus: false, updated: true }); });
 }
 $("read").onclick = () => { unlockSpeech(); say(spoken); };
 </script>

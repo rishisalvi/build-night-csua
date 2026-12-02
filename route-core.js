@@ -163,7 +163,7 @@ export function planRoute(g, from, to, o = DEFAULTS) {
       let pick = null, pd = 40;
       g.benches.forEach((bn, i) => { const dd = distM(bn, here); if (!used.has(i) && dd < pd) { pd = dd; pick = i; } });
       if (pick !== null) { used.add(pick); restStops.push({ at: target, where: g.benches[pick].slice(0, 2), text: g.benches[pick][2] ? "Bench with backrest" : "Bench" }); }
-      else restStops.push({ at: target, where: here, text: "No bench mapped nearby: pause on a flat spot here" });
+      else restStops.push({ at: target, where: here, text: "No bench mapped nearby: pause on a level spot here" });
     }
   }
 
@@ -193,9 +193,15 @@ export function planRoute(g, from, to, o = DEFAULTS) {
   });
 
   const steepest = Math.max(0, ...segments.map((s) => Math.abs(s.grade)));
+  let steepestAt = 0, acc = 0;
+  for (const s of segments) {
+    if (Math.abs(s.grade) === steepest) { steepestAt = acc; break; }
+    acc += s.length;
+  }
   const minutes = segments.reduce((t, s) => t + (s.length / 0.9) * (1 + 6 * Math.max(0, s.grade)), 0) / 60; // ~0.9 m/s manual chair, slower uphill
   return {
-    segments, warnings: merged, restStops, distance: total, minutes, steepest,
+    segments, warnings: merged, restStops, distance: total, minutes, steepest, steepestAt,
+    roughWarnings: merged.filter((w) => w.kind === "surface").length,
     officialShare: segments.reduce((t, s) => t + (s.official ? s.length : 0), 0) / total,
     hasElevation: g.nodes[a.node][2] != null,
     directions: directions.map(({ turn, name, length }) => ({ turn, name, length,
