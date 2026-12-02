@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadGraph, shortestPath, planRoute, edgeCost, DEFAULTS } from "../route-core.js";
+import { buildPlaceIndex, resolvePlace } from "../place-search.js";
 
 // Tiny hand-made network: A-B-D is short but has a raised curb at B; A-C-D is longer and clear.
 const tiny = () => loadGraph({
@@ -30,4 +31,23 @@ test("real Berkeley graph: Sather Gate to Doe Library is step-free", () => {
   assert.ok(!r.error, r.error);
   assert.ok(r.distance > 150 && r.distance < 900, `distance ${r.distance}`);
   assert.ok(r.directions.length > 0);
+  const strict = planRoute(g, [37.87035, -122.25954], [37.87222, -122.25947], { ...DEFAULTS, officialOnly: true });
+  assert.ok(!strict.error, strict.error);
+  assert.ok(strict.officialShare >= r.officialShare, `officialOnly ${strict.officialShare} < default ${r.officialShare}`);
+});
+
+test("contextual place search resolves Foothill buildings, Moffitt, and UC Berkeley nicknames", () => {
+  const g = JSON.parse(readFileSync(new URL("../data/graph.json", import.meta.url)));
+  const idx = buildPlaceIndex(g.places);
+  assert.equal(resolvePlace(idx, "Foothill Building 4")?.name, "Foothill Hillside 4");
+  assert.equal(resolvePlace(idx, "Foothill Building 7")?.name, "Foothill Hillside 6 - 8");
+  assert.equal(resolvePlace(idx, "Foothill bldg 2")?.name, "Foothill La Loma 2");
+  assert.equal(resolvePlace(idx, "Moffitt")?.name, "Moffitt Undergraduate Library");
+  assert.equal(resolvePlace(idx, "Moffitt Library")?.name, "Moffitt Undergraduate Library");
+  assert.equal(resolvePlace(idx, "Doe Library")?.name, "Doe Memorial Library");
+  assert.equal(resolvePlace(idx, "VLSB")?.name, "Valley Life Sciences Building");
+  assert.equal(resolvePlace(idx, "RSF")?.name, "Recreational Sports Facility");
+  assert.equal(resolvePlace(idx, "MLK")?.name, "Martin Luther King Jr. Student Union");
+  assert.equal(resolvePlace(idx, "BART")?.name, "Shattuck Square & Center Street (Downtown Berkeley BART)");
+  assert.equal(resolvePlace(idx, "building"), null);
 });

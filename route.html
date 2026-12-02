@@ -18,6 +18,12 @@
   .where { display: flex; gap: .6rem; align-items: end; }
   .where .field { flex: 1; min-width: 0; }
   .field input, .field select { width: 100%; }
+  .combo { position: relative; }
+  .suggest { position: absolute; left: 0; right: 0; top: calc(100% + .25rem); margin: 0; padding: .35rem; list-style: none;
+             background: var(--surface); border: 2px solid var(--border-strong); border-radius: 1rem; box-shadow: var(--shadow);
+             z-index: 500; max-height: 15rem; overflow-y: auto; }
+  .suggest li { padding: .65rem .9rem; border-radius: .65rem; cursor: pointer; font-size: 1rem; color: var(--text); }
+  .suggest li:hover, .suggest li[aria-selected="true"] { background: var(--primary-soft); font-weight: 600; }
   select { font: inherit; min-height: 3.5rem; padding: 0 1rem; border-radius: 999px; border: 2px solid var(--border-strong); background: var(--surface); color: var(--text); }
   .icon-btn { width: 3.5rem; padding: 0; background: var(--primary-soft); color: var(--text); flex: none; }
   .icon-btn svg { color: var(--primary); }
@@ -65,17 +71,18 @@
 
   <form id="form">
     <div class="where">
-      <label class="field"><span><strong>From</strong></span>
-        <input id="from" type="text" list="places" placeholder="Building, place or address pin" autocomplete="off">
+      <label class="field combo"><span><strong>From</strong></span>
+        <input id="from" type="text" placeholder="e.g. Sather Gate, Foothill Building 4" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="from-list">
+        <ul id="from-list" class="suggest" role="listbox" hidden></ul>
       </label>
       <button type="button" id="here" class="icon-btn" aria-label="Use my location">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>
       </button>
     </div>
-    <label class="field"><span><strong>To</strong></span>
-      <input id="to" type="text" list="places" placeholder="e.g. Doe Library" autocomplete="off">
+    <label class="field combo"><span><strong>To</strong></span>
+      <input id="to" type="text" placeholder="e.g. Doe Library, Moffitt, VLSB" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="to-list">
+      <ul id="to-list" class="suggest" role="listbox" hidden></ul>
     </label>
-    <datalist id="places"></datalist>
 
     <details>
       <summary>Route options</summary>
@@ -97,6 +104,7 @@
         </label>
         <label class="check"><input id="avoidRough" type="checkbox" checked> Avoid cobblestones, brick and gravel</label>
         <label class="check"><input id="preferOfficial" type="checkbox" checked> Prefer UC Berkeley's official wheelchair routes</label>
+        <label class="check"><input id="officialOnly" type="checkbox"> Only use UC Berkeley's official campus routes</label>
         <label class="check"><input id="entrance" type="checkbox" checked> Arrive at an accessible entrance</label>
       </div>
     </details>
@@ -146,19 +154,20 @@
 <script src="./app.js"></script>
 <script type="module">
 import { loadGraph, planRoute, feet, distM } from "./route-core.js";
+import { buildPlaceIndex, resolvePlace, searchPlaces } from "./place-search.js";
 
 const COLORS = { official: "#0F6E5F", path: "#2563EB", caution: "#D97706" };
 const ICONS = {
   warn: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
   rest: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11h16"/><path d="M5 11V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v4"/><path d="M5 15h14"/><path d="M6 15v4"/><path d="M18 15v4"/></svg>',
 };
-let graph, map, overlay, drawn = [], spoken = "";
+let graph, placeIndex, map, overlay, drawn = [], spoken = "", hasRoute = false;
 const picked = { from: null, to: null }; // coordinates for "My location" and map pins
 
 setStatus("Loading accessible-route data…");
 const graphReady = fetch("./data/graph.json").then((r) => r.json()).then((g) => {
   graph = loadGraph(g);
-  $("places").replaceChildren(...graph.places.map(([name]) => Object.assign(document.createElement("option"), { value: name })));
+  placeIndex = buildPlaceIndex(graph.places);
   setStatus("");
 }).catch(() => setStatus("Couldn't load the route data. Check your connection and reload.", true));
 
@@ -207,13 +216,50 @@ $("here").onclick = () => {
     { enableHighAccuracy: true, timeout: 10000 },
   );
 };
-for (const f of ["from", "to"]) $(f).addEventListener("input", () => { picked[f] = null; });
+function setupAutocomplete(field) {
+  const input = $(field), list = $(`${field}-list`);
+  let items = [], active = -1;
+  const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); active = -1; };
+  const pick = (item) => {
+    input.value = item.name;
+    picked[field] = null;
+    close();
+  };
+  const show = () => {
+    if (!placeIndex) return close();
+    const q = input.value.trim();
+    if (!q || picked[field]) return close();
+    items = searchPlaces(placeIndex, q, 6);
+    if (!items.length) return close();
+    active = -1;
+    list.replaceChildren(...items.map((it, i) => {
+      const li = document.createElement("li");
+      li.role = "option";
+      li.textContent = it.name;
+      li.onmousedown = (ev) => { ev.preventDefault(); pick(it); };
+      return li;
+    }));
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+  };
+  input.addEventListener("input", () => { picked[field] = null; show(); });
+  input.addEventListener("focus", show);
+  input.addEventListener("blur", () => setTimeout(close, 120));
+  input.addEventListener("keydown", (ev) => {
+    if (list.hidden) return;
+    if (ev.key === "ArrowDown") { ev.preventDefault(); active = (active + 1) % items.length; }
+    else if (ev.key === "ArrowUp") { ev.preventDefault(); active = (active - 1 + items.length) % items.length; }
+    else if (ev.key === "Enter" && active >= 0) { ev.preventDefault(); pick(items[active]); return; }
+    else if (ev.key === "Escape") { return close(); }
+    else return;
+    [...list.children].forEach((li, i) => li.setAttribute("aria-selected", String(i === active)));
+  });
+}
+for (const f of ["from", "to"]) setupAutocomplete(f);
 
 function resolve(field) {
   if (picked[field]) return { at: picked[field], name: $(field).value };
-  const v = $(field).value.trim().toLowerCase();
-  const p = graph.places.find(([n]) => n.toLowerCase() === v) || graph.places.find(([n]) => n.toLowerCase().startsWith(v));
-  return v && p ? { at: [p[1], p[2]], name: p[0], place: true } : null;
+  return placeIndex ? resolvePlace(placeIndex, $(field).value) : null;
 }
 
 // Nearest accessible entrance (traced red dot) within 90 m of a building's center.
@@ -281,30 +327,41 @@ function render(r, toName) {
   $("results").hidden = false;
 }
 
-$("form").onsubmit = async (e) => {
-  e.preventDefault();
-  unlockSpeech();
+async function computeRoute({ speak = true, focus = true } = {}) {
   await graphReady;
   if (!graph) return;
   const from = resolve("from"), to = resolve("to");
   if (!from || !to) {
-    setStatus(`Pick ${!from ? "a starting place" : "a destination"} from the list, use your location, or tap the map.`, true);
-    return $(!from ? "from" : "to").focus();
+    setStatus(`Couldn't match ${!from ? "your starting place" : "your destination"}. Pick a suggestion, use your location, or tap the map.`, true);
+    if (focus) $(!from ? "from" : "to").focus();
+    return;
   }
-  const o = { maxGrade: +$("maxGrade").value, restEvery: +$("restEvery").value, avoidRough: $("avoidRough").checked, preferOfficial: $("preferOfficial").checked };
+  const o = { maxGrade: +$("maxGrade").value, restEvery: +$("restEvery").value, avoidRough: $("avoidRough").checked, preferOfficial: $("preferOfficial").checked, officialOnly: $("officialOnly").checked };
   let dest = to.at, destName = to.name;
   if ($("entrance").checked && to.place) {
     const ent = entranceFor(to.at);
     if (ent) { dest = ent; destName = `the accessible entrance of ${to.name}`; }
   }
   const r = planRoute(graph, from.at, dest, o);
-  if (r.error) { setStatus(r.error, true); return say(r.error); }
-  setStatus("");
+  if (r.error) { setStatus(r.error, true); if (speak) say(r.error); return; }
+  hasRoute = true;
+  if (from.matched || to.matched) setStatus(`Route: ${from.name} → ${to.name}`);
+  else setStatus("");
   render(r, destName);
   draw(r, from.at, dest);
-  say(`${feet(r.distance)}, about ${Math.max(1, Math.round(r.minutes))} minutes, ${r.warnings.length} warnings. Tap Read directions aloud for the full route.`);
-  $("results").focus(); // screen readers start at the route summary
+  if (speak) say(`${feet(r.distance)}, about ${Math.max(1, Math.round(r.minutes))} minutes, ${r.warnings.length} warnings. Tap Read directions aloud for the full route.`);
+  if (focus) $("results").focus(); // screen readers start at the route summary
+}
+
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  unlockSpeech();
+  for (const f of ["from", "to"]) $(`${f}-list`).hidden = true;
+  await computeRoute({ speak: true, focus: true });
 };
+for (const id of ["maxGrade", "restEvery", "avoidRough", "preferOfficial", "officialOnly", "entrance"]) {
+  $(id).addEventListener("change", () => { if (hasRoute) computeRoute({ speak: false, focus: false }); });
+}
 $("read").onclick = () => { unlockSpeech(); say(spoken); };
 </script>
 </body>

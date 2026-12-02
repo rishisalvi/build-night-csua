@@ -6,7 +6,7 @@ const E_ROAD = 1, E_CROSSING = 2, E_WHEELCHAIR_OK = 4;
 const LAT0 = 37.87, KX = 111320 * Math.cos((LAT0 * Math.PI) / 180), KY = 110574;
 const FT = 3.28084;
 
-export const DEFAULTS = { maxGrade: 0.05, avoidRough: true, preferOfficial: true, restEvery: 200 };
+export const DEFAULTS = { maxGrade: 0.05, avoidRough: true, preferOfficial: true, officialOnly: false, restEvery: 200 };
 
 export function loadGraph(g) {
   const n = g.nodes.length;
@@ -58,7 +58,12 @@ export function grade(g, e, from) {
 
 export function edgeCost(g, e, from, o) {
   let f = 1;
-  if (e[3] === SRC.UCB && o.preferOfficial) f *= 0.75; // official campus wheelchair route
+  if (o.officialOnly) {
+    if (e[3] === SRC.UCB) f *= 0.5;
+    else if (e[3] === SRC.OSM) f *= 30;
+  } else if (e[3] === SRC.UCB && o.preferOfficial) {
+    f *= 0.75; // official campus wheelchair route
+  }
   if (e[5] & E_WHEELCHAIR_OK) f *= 0.9;
   if (e[5] & E_ROAD) f *= 1.4; // street with sidewalks assumed but not mapped: curb ramps unknown
   if (e[4] === 1) f *= o.avoidRough ? 2 : 1.3;
@@ -114,7 +119,7 @@ export function shortestPath(g, src, dst, o = DEFAULTS) {
 
 const label = (g, e) => e[3] === SRC.LINK ? null : e[3] === SRC.UCB ? "campus wheelchair route" : g.names[e[6]] || (e[5] & E_CROSSING ? "crosswalk" : e[5] & E_ROAD ? "sidewalk" : "path");
 const bearing = (a, b) => { const [x1, y1] = xy(a[0], a[1]), [x2, y2] = xy(b[0], b[1]); return (Math.atan2(x2 - x1, y2 - y1) * 180) / Math.PI; };
-export const feet = (m) => m < 160 ? `${Math.round((m * FT) / 10) * 10} ft` : `${(m / 1609.34).toFixed(2)} mi`;
+export const feet = (m) => m <= 0 ? "0 ft" : m < 4.5 ? `${Math.max(5, Math.round(m * FT))} ft` : m < 160 ? `${Math.round((m * FT) / 10) * 10} ft` : `${(m / 1609.34).toFixed(2)} mi`;
 
 function coords(g, s) {
   const e = g.edges[s.edge], geo = g.geoms[s.edge];
