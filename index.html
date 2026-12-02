@@ -12,6 +12,7 @@
 <title>Read It</title>
 <link rel="stylesheet" href="/base.css">
 <style>
+  .links { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
   .link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--primary); font-weight: 600; text-underline-offset: .2em; }
   #scan { flex-direction: column; gap: .35rem; width: 100%; min-height: 9.5rem; border-radius: 1.75rem;
           background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow); padding: 1.25rem; }
@@ -36,7 +37,10 @@
   <header>
     <h1>Read It</h1>
     <p class="intro">Take a photo of a medicine bottle, nutrition label or menu. I'll read out what matters.</p>
-    <a class="link" href="/grocery.html">Compare grocery prices</a>
+    <nav class="links" aria-label="More tools">
+      <a class="link" href="/find.html">Find an item</a>
+      <a class="link" href="/grocery.html">Compare grocery prices</a>
+    </nav>
   </header>
 
   <button id="scan" data-lock>
@@ -92,20 +96,6 @@
 <script>
 const answer = $("answer");
 let image = null, chat = [];
-
-// Shrink the phone photo so the upload is fast and under the server's body limit.
-async function shrink(file, max = 1568) {
-  const img = new Image();
-  img.src = URL.createObjectURL(file);
-  await img.decode();
-  const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-  const c = document.createElement("canvas");
-  c.width = Math.round(img.naturalWidth * s);
-  c.height = Math.round(img.naturalHeight * s);
-  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  URL.revokeObjectURL(img.src);
-  return c.toDataURL("image/jpeg", 0.85).split(",")[1];
-}
 
 async function send(question) {
   chat.push({ role: "user", text: question });

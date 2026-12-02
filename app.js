@@ -67,3 +67,22 @@ if ($("allergies")) {
   $("allergies").oninput = (e) => localStorage.setItem("allergies", e.target.value.slice(0, 200));
 }
 const allergies = () => (localStorage.getItem("allergies") || "").trim();
+
+// Shrink the phone photo so the upload is fast and under the server's body limit.
+// Accepts a File (photo) or a <video> (live camera frame).
+async function shrink(source, max = 1568) {
+  let img = source;
+  if (source instanceof Blob) {
+    img = new Image();
+    img.src = URL.createObjectURL(source);
+    await img.decode();
+  }
+  const w = img.naturalWidth || img.videoWidth, h = img.naturalHeight || img.videoHeight;
+  const s = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * s);
+  c.height = Math.round(h * s);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  if (source instanceof Blob) URL.revokeObjectURL(img.src);
+  return c.toDataURL("image/jpeg", 0.85).split(",")[1];
+}

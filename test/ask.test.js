@@ -4,6 +4,7 @@ import { buildMessages } from "../api/ask.js";
 import { passcodeOk } from "../api/_auth.js";
 import { parseGroceryRequest } from "../api/grocery.js";
 import { parseItems } from "../scraper/server.js";
+import { parseFindRequest } from "../api/find.js";
 
 test("builds image + question, then follow-ups", () => {
   const m = buildMessages({ image: "aGk=", chat: [
@@ -42,4 +43,14 @@ test("grocery input validation", () => {
   assert.throws(() => parseGroceryRequest({ items: ["milk"], allergies: 5 }));
   assert.deepEqual(parseItems({ items: ["bread"] }), ["bread"]);
   assert.throws(() => parseItems({ items: [""] }));
+});
+
+test("find input validation", () => {
+  const ok = parseFindRequest({ mode: "guide", target: " Diet Coke ", frame: "aGk=" });
+  assert.equal(ok.target, "Diet Coke");
+  assert.equal(ok.reference, null);
+  assert.throws(() => parseFindRequest({ mode: "dance", target: "x", frame: "aGk=" }));
+  assert.throws(() => parseFindRequest({ mode: "verify", target: "", frame: "aGk=" }));
+  assert.throws(() => parseFindRequest({ mode: "verify", target: "x", frame: "not jpeg!" }));
+  assert.throws(() => parseFindRequest({ mode: "verify", target: "x", frame: "aGk=", reference: 5 }));
 });

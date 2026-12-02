@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Find It">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FBF7F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16130F" media="(prefers-color-scheme: dark)">
+<title>Find It</title>
+<link rel="stylesheet" href="/base.css">
+<style>
+  .back { color: var(--primary); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: .25rem; min-height: 2.75rem; }
+  form { flex-direction: column; gap: 1rem; }
+  form label.field input { width: 100%; }
+  .ref { display: flex; align-items: center; gap: .75rem; }
+  .ref img { width: 3.5rem; height: 3.5rem; object-fit: cover; border-radius: .75rem; border: 2px solid var(--border-strong); }
+  .camera { position: relative; height: min(42vh, 26rem); background: #000; }
+  .camera video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .camera .idle { position: absolute; inset: 0; display: grid; place-items: center; padding: 2rem; text-align: center; color: #F6F0E7; }
+  /* Big direction cue for low-vision users; the spoken instruction carries the same information. */
+  .cue { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  .cue svg { width: 40%; height: auto; color: #fff; stroke-width: 2.5; filter: drop-shadow(0 2px 6px rgb(0 0 0 / .6)); transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+  .cue[data-dir="left"] svg { transform: rotate(180deg); }
+  .cue[data-dir="up"] svg { transform: rotate(-90deg); }
+  .cue[data-dir="down"] svg { transform: rotate(90deg); }
+  .cue[data-dir="center"] svg, .cue[data-dir="none"] svg, .cue:not([data-dir]) svg { display: none; }
+  .cue[data-dir="center"]::after { content: ""; width: 45%; aspect-ratio: 1; border: 6px solid #6FD8C3; border-radius: 50%; box-shadow: 0 0 0 4px rgb(0 0 0 / .4); }
+  #say { margin: 0; padding: 1rem 1.25rem 1.25rem; font-size: 1.35rem; font-weight: 600; }
+  #say:empty { display: none; }
+  #lookalike { margin: -.5rem 1.25rem 1.25rem; color: var(--error); font-weight: 600; }
+  #lookalike:empty { display: none; }
+  .primary { background: var(--primary); color: var(--on-primary); width: 100%; box-shadow: var(--shadow); font-size: 1.25rem; min-height: 4.5rem; }
+  .primary[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .pair button { white-space: nowrap; padding-inline: .75rem; }
+  @media (prefers-reduced-motion: reduce) { .cue svg { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a class="back" href="/">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>Read It
+    </a>
+    <h1>Find It</h1>
+    <p class="intro">Say what you're looking for. Sweep your phone slowly and I'll guide your hand to it.</p>
+  </header>
+
+  <form id="form">
+    <label class="field">
+      <span><strong>What are you looking for?</strong>Be specific, e.g. "Diet Coke can" or "Honey Nut Cheerios"</span>
+      <input id="target" type="text" autocomplete="off" maxlength="120" enterkeyhint="go">
+    </label>
+    <div class="ref">
+      <button type="button" id="refBtn" class="ghost">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+        <span id="refLabel">Add a photo of it (optional)</span>
+      </button>
+      <img id="refImg" alt="Your reference photo" hidden>
+    </div>
+    <input id="refFile" type="file" accept="image/*" hidden>
+  </form>
+
+  <div class="result">
+    <div class="camera">
+      <video id="video" playsinline muted aria-label="Camera view"></video>
+      <p class="idle" id="idle">The camera starts when you tap Start finding.</p>
+      <div class="cue" id="cue" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+      </div>
+    </div>
+    <p id="say" aria-live="assertive"></p>
+    <p id="lookalike"></p>
+  </div>
+
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <button id="go" class="primary" aria-pressed="false">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <span id="goLabel">Start finding</span>
+  </button>
+  <div class="pair">
+    <button id="verify" type="button" class="ghost" data-lock>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+      Is this it?
+    </button>
+    <button id="repeat" type="button" class="ghost">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+      Repeat
+    </button>
+  </div>
+
+  <section class="settings" aria-label="Settings">
+    <label class="switch">
+      <span><strong>Speak directions</strong>Turn off if you use VoiceOver</span>
+      <input id="speak" type="checkbox" role="switch">
+    </label>
+  </section>
+</main>
+
+<script src="/app.js"></script>
+<script>
+const video = $("video"), cue = $("cue");
+let reference = null, finding = false, stream = null;
+
+$("target").value = localStorage.getItem("findTarget") || "";
+$("target").oninput = (e) => localStorage.setItem("findTarget", e.target.value);
+$("form").onsubmit = (e) => { e.preventDefault(); $("go").click(); };
+
+$("refBtn").onclick = () => $("refFile").click();
+$("refFile").onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  reference = await shrink(file, 768);
+  $("refImg").src = "data:image/jpeg;base64," + reference;
+  $("refImg").hidden = false;
+  $("refLabel").textContent = "Change photo";
+};
+
+async function startCamera() {
+  if (stream) return;
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+  video.srcObject = stream;
+  await video.play();
+  $("idle").hidden = true;
+}
+
+function show(r) {
+  cue.dataset.dir = r.found && r.close_enough ? "center" : r.direction;
+  $("say").textContent = r.say;
+  $("lookalike").textContent = r.lookalike || "";
+  say([r.say, r.lookalike].filter(Boolean).join(" "));
+}
+
+async function check(mode) {
+  const target = $("target").value.trim();
+  const frame = await shrink(video, 768); // small frames keep each step fast
+  return api("/api/find", { mode, target, frame, reference });
+}
+
+function stopFinding() {
+  finding = false;
+  $("go").setAttribute("aria-pressed", "false");
+  $("goLabel").textContent = "Start finding";
+  setBusy(false);
+}
+
+// Guidance loop: snap a frame, speak one instruction, repeat until the item is in reach.
+async function guide() {
+  while (finding) {
+    try {
+      const r = await check("guide");
+      if (!finding) break;
+      show(r);
+      setStatus("");
+      if (r.found && r.close_enough) { stopFinding(); break; }
+      await new Promise((ok) => setTimeout(ok, 1200)); // give the user time to move
+    } catch (e) {
+      setStatus(e.message || "Something went wrong.", true);
+      say(status.textContent);
+      stopFinding();
+    }
+  }
+}
+
+$("go").onclick = async () => {
+  if (finding) return stopFinding();
+  if (!$("target").value.trim()) { setStatus("First, say or type what you're looking for.", true); say(status.textContent); return $("target").focus(); }
+  if (!passcode()) return;
+  unlockSpeech();
+  document.activeElement.blur();
+  try {
+    await startCamera();
+  } catch {
+    setStatus("I need camera access. Allow it in Settings, then try again.", true);
+    return say(status.textContent);
+  }
+  finding = true;
+  $("go").setAttribute("aria-pressed", "true");
+  $("goLabel").textContent = "Stop";
+  document.querySelectorAll("[data-lock]").forEach((el) => (el.disabled = true));
+  setStatus("Looking…");
+  say("Sweep your phone slowly.");
+  guide();
+};
+
+$("verify").onclick = async () => {
+  if (!$("target").value.trim() || !passcode()) return;
+  unlockSpeech();
+  try {
+    await startCamera();
+    setBusy(true);
+    setStatus("Checking…");
+    show(await check("verify"));
+    setStatus("");
+  } catch (e) {
+    setStatus(e.message || "Something went wrong.", true);
+    say(status.textContent);
+  } finally {
+    setBusy(false);
+  }
+};
+
+$("repeat").onclick = () => { unlockSpeech(); say([$("say").textContent, $("lookalike").textContent].filter(Boolean).join(" ")); };
+</script>
+</body>
+</html>
