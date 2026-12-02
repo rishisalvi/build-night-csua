@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Roger: settings</title>
+<style>body{font:16px system-ui;max-width:520px;margin:40px auto;padding:0 16px}label{display:block;margin:14px 0 4px;font-weight:600}input{width:100%;padding:9px;font-size:16px}button{margin-top:18px;padding:10px 18px;font-size:16px}.note{color:#555;font-size:14px}</style></head>
+<body>
+<h1>Roger</h1>
+<p class="note">Open Roger with the toolbar icon or <b>Alt+Shift+V</b>. It opens in Chrome's side panel and follows you across tabs.</p>
+<p class="note">To give a command, say <b>“Roger”</b>, then what you want, then <b>“echo”</b>. Say <b>“redo”</b> before echo to start over. Roger ignores anything said without “Roger” first. Try “Roger, help, echo”, “Roger, explain this page, echo”, “Roger, switch to my email tab, echo”, “Roger, search for pizza near me, echo” or “Roger, stop, echo”.</p>
+<h2>Speech</h2>
+<label style="font-weight:400"><input type="checkbox" id="screenReader" style="width:auto"> I use a screen reader (VoiceOver, NVDA, JAWS): let it read Roger's replies instead of Roger's own voice</label>
+<h2 id="mic">Microphone</h2>
+<p class="note">Chrome can't ask for the mic inside the side panel, so allow it here once.</p>
+<button id="allowMic">Allow microphone</button> <span id="micMsg" role="status"></span>
+<label for="key">Anthropic API key</label><input id="key" type="password" autocomplete="off">
+<p class="note">Stored only in this browser's extension storage. Web pages never see it.</p>
+<h2>Your details (optional)</h2>
+<p class="note">Used only when you ask, like “fill in my email”. Sent to Claude with your commands.</p>
+<label for="name">Name</label><input id="name" autocomplete="name">
+<label for="email">Email</label><input id="email" type="email" autocomplete="email">
+<label for="phone">Phone</label><input id="phone" type="tel" autocomplete="tel">
+<label for="address">Address</label><input id="address" autocomplete="street-address">
+<button id="save">Save</button> <span id="msg" role="status"></span>
+<script src="options.js"></script>
+</body></html>

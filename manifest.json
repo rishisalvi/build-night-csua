@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Roger: talk to any website",
+  "version": "0.3",
+  "description": "Voice assistant for people who can't use a mouse or see the screen: it clicks, types, and reads pages aloud.",
+  "permissions": ["storage", "sidePanel", "scripting", "search"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Open Roger (Alt+Shift+V)" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "options_page": "options.html",
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+V" } } },
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["page.js"], "run_at": "document_idle" }]
+}

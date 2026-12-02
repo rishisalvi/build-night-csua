@@ -1,0 +1,89 @@
+// Listening (Web Speech API), the live mic level bars, and speaking replies aloud.
+function makeVoice({ onFinal, onInterim, onChange, bars }) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const MIN_CONFIDENCE = 0.45;
+  let rec = null, listening = false, blocked = false, meter = null, actx = null;
+  let speaking = 0, lastSpoke = 0, speechOn = true;
+  // Don't hear our own voice as a command (it often says "Roger" and "echo"). Recognition lags, so keep a margin after.
+  const muted = () => speaking > 0 || window.speechSynthesis?.speaking || Date.now() - lastSpoke < 1000;
+
+  function start() {
+    if (!SR) return onChange();
+    rec = rec || new SR();
+    rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || 'en-US';
+    rec.onresult = e => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (muted()) continue;
+        const res = e.results[i], alt = res[0];
+        // Background noise: drop finals the recognizer itself isn't sure about (Chrome reports 0 when it has no score).
+        if (res.isFinal && alt.confidence > 0 && alt.confidence < MIN_CONFIDENCE) continue;
+        res.isFinal ? onFinal(alt.transcript) : onInterim(alt.transcript);
+      }
+    };
+    rec.onend = () => { if (listening) try { rec.start(); } catch {} };   // Chrome stops after silence; keep going
+    rec.onerror = e => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { listening = false; blocked = true; onChange(); }
+    };
+    listening = true; blocked = false;
+    try { rec.start(); } catch {}
+    startMeter();
+    onChange();
+  }
+  function pause() { listening = false; try { rec?.stop(); } catch {} onChange(); }
+
+  // Queued, not interrupting: every step gets narrated in order.
+  function speak(text) {
+    if (!text || !speechOn || !window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.05;
+    speaking++;
+    let done = false;
+    const end = () => { if (!done) { done = true; speaking--; lastSpoke = Date.now(); } };
+    u.onend = u.onerror = end;
+    setTimeout(end, 3000 + text.length * 90);   // Chrome sometimes never fires onend
+    speechSynthesis.speak(u);
+  }
+  // Short tones so a blind user knows when Roger starts and stops recording.
+  function chime(kind) {
+    try {
+      actx = actx || new AudioContext();
+      const t0 = actx.currentTime;
+      (kind === 'start' ? [660, 990] : [990, 520]).forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = t0 + i * 0.12;
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.12);
+      });
+    } catch {}
+  }
+
+  // Live level bars: visible proof it's hearing you. Cosmetic: speech recognition works without it.
+  async function startMeter() {
+    if (meter) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const ctx = new AudioContext(), an = ctx.createAnalyser();
+      an.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(an);
+      const buf = new Uint8Array(an.fftSize), w = [.55, .85, 1, .8, .6];
+      meter = { stream, ctx, raf: 0 };
+      const tick = () => {
+        an.getByteTimeDomainData(buf);
+        let sum = 0; for (const v of buf) sum += (v - 128) ** 2;
+        const level = listening ? Math.min(1, Math.sqrt(sum / buf.length) / 12) : 0;
+        bars.forEach((b, i) => b.style.transform = `scaleY(${.12 + .88 * level * w[i]})`);
+        meter.raf = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch {}
+  }
+
+  function close() {
+    pause();
+    window.speechSynthesis?.cancel();
+    if (meter) { cancelAnimationFrame(meter.raf); meter.stream.getTracks().forEach(t => t.stop()); meter.ctx.close(); meter = null; }
+  }
+
+  return { start, pause, speak, chime, close, setSpeech: on => { speechOn = on; },
+    get listening() { return listening; }, get blocked() { return blocked; }, get supported() { return !!SR; } };
+}

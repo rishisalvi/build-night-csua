@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Cozy Threads: demo shop</title>
+<style>
+body{font:16px system-ui;margin:0;background:#fafafa;color:#222}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;background:#fff;border-bottom:1px solid #ddd}
+main{max-width:900px;margin:24px auto;padding:0 16px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px}
+.swatch{height:120px;border-radius:8px;margin-bottom:10px}
+button{padding:8px 14px;border-radius:8px;border:1px solid #333;background:#fff;cursor:pointer}
+#checkout{display:none;background:#fff;border:1px solid #ddd;border-radius:12px;padding:16px;margin-top:24px}
+label{display:block;margin:10px 0 4px} input,select{padding:7px;font-size:15px;width:280px}
+.done{color:#0a7d32;font-weight:600}
+</style></head>
+<body>
+<header><b>🧶 Cozy Threads</b> <a href="about.html">About us</a><span>Cart: <b id="count">0</b> <button id="go">Checkout</button></span></header>
+<main>
+<h1>Hoodies</h1>
+<div class="grid" id="grid"></div>
+
+<section id="checkout" aria-label="Checkout">
+  <h2>Checkout</h2>
+  <div id="items"></div>
+  <label for="fname">Full name</label><input id="fname" autocomplete="name">
+  <label for="mail">Email</label><input id="mail" type="email">
+  <label for="ship">Shipping</label><select id="ship"><option>Standard (5-7 days)</option><option>Express (2 days)</option><option>Overnight</option></select>
+  <label for="promo">Promo code</label><input id="promo"> <button id="applyPromo">Apply code</button> <span id="promoRes"></span>
+  <p><button id="place">Place order</button></p>
+  <p id="result" role="status"></p>
+</section>
+
+<h2>Newsletter</h2>
+<input type="email" id="news" placeholder="Your email"> <button id="sub">Subscribe</button> <span id="subres"></span>
+</main>
+<script>
+const products = [['Red', '#d94848', 45], ['Blue', '#3b6fd9', 40], ['Green', '#3a9d5d', 42]];
+const cart = [];
+for (const [color, hex, price] of products) {
+  const c = document.createElement('div'); c.className = 'card';
+  c.innerHTML = `<div class="swatch" style="background:${hex}"></div><h3>${color} Hoodie</h3><p>$${price}</p>
+    <label>Size <select><option>S</option><option selected>M</option><option>L</option><option>XL</option></select></label>
+    <p><button>Add to cart</button></p>`;
+  c.querySelector('button').onclick = () => { cart.push(`${color} Hoodie (${c.querySelector('select').value})`); document.getElementById('count').textContent = cart.length; };
+  document.getElementById('grid').append(c);
+}
+document.getElementById('go').onclick = () => {
+  document.getElementById('checkout').style.display = 'block';
+  document.getElementById('items').textContent = cart.length ? 'Items: ' + cart.join(', ') : 'Your cart is empty.';
+};
+document.getElementById('place').onclick = () => {
+  const r = document.getElementById('result');
+  r.className = 'done';
+  r.textContent = `Order placed! ${cart.join(', ')} for ${document.getElementById('fname').value}, ${document.getElementById('ship').value}.`;
+};
+// Like a React controlled input: only input events update state, and blur re-renders the field from state.
+let promo = '';
+const promoEl = document.getElementById('promo');
+promoEl.oninput = e => promo = e.target.value;
+promoEl.onblur = () => promoEl.value = promo;
+document.getElementById('applyPromo').onclick = () => document.getElementById('promoRes').textContent = promo ? `Code ${promo} applied` : 'No code entered';
+document.getElementById('sub').onclick = () => document.getElementById('subres').textContent = 'Subscribed: ' + document.getElementById('news').value;
+</script>
+</body></html>
