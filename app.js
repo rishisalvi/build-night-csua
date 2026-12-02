@@ -6,10 +6,24 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition; // undefi
 const speakOn = () => localStorage.getItem("speak") !== "off";
 function say(text) {
   speechSynthesis.cancel();
-  if (speakOn() && text) speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  if (!speakOn() || !text) return;
+  // Safari drops an utterance spoken right after cancel(), and can get stuck paused; wait a beat and resume.
+  setTimeout(() => {
+    speechSynthesis.resume();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = navigator.language || "en-US";
+    u.onerror = (e) => {
+      if (e.error !== "interrupted" && e.error !== "canceled") setStatus("Couldn't play the audio. Check that your phone isn't on silent.", true);
+    };
+    speechSynthesis.speak(u);
+  }, 150);
 }
-// iOS only allows speech that was started inside a tap; speaking "" during the tap unlocks later async speech.
-const unlockSpeech = () => speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+// iOS only allows speech that was started inside a tap; a silent utterance during the tap unlocks later speech.
+function unlockSpeech() {
+  const u = new SpeechSynthesisUtterance(" ");
+  u.volume = 0;
+  speechSynthesis.speak(u);
+}
 
 function setStatus(text, isError = false) {
   status.innerHTML = text && !isError ? '<span class="spinner" aria-hidden="true"></span>' : "";

@@ -167,12 +167,17 @@ if (!SR) $("mic").hidden = true;
 $("mic").onclick = () => {
   if (!passcode()) return;
   unlockSpeech();
-  speechSynthesis.cancel();
   const rec = new SR();
+  let heard = "";
   rec.lang = navigator.language || "en-US";
-  rec.onresult = (e) => send(e.results[0][0].transcript);
-  rec.onerror = () => { setStatus("I didn't catch that. Try again.", true); say(status.textContent); };
-  rec.onend = () => { if (status.textContent === "Listening…") setStatus(""); };
+  rec.onresult = (e) => { heard = e.results[0][0].transcript; };
+  rec.onerror = () => setStatus("I didn't catch that. Try again.", true);
+  // Send only after the mic has fully stopped: while it's on, iOS keeps audio in record mode and drops spoken replies.
+  rec.onend = () => {
+    if (heard) return send(heard);
+    if (!status.classList.contains("error")) setStatus("I didn't catch that. Try again.", true);
+    say(status.textContent);
+  };
   setStatus("Listening…");
   rec.start();
 };
