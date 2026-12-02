@@ -124,8 +124,8 @@ async function wake() {
   showTarget();
   // Full greeting once per browser session; after that a short cue so you know it's on.
   const { greeted } = await chrome.storage.session.get('greeted');
-  if (greeted) agent.say('Roger is ready.');
-  else { chrome.storage.session.set({ greeted: true }); agent.say("Hi, I'm Roger. Say Roger, then what you want, then echo. For example: Roger, what's on this page, echo."); }
+  if (greeted) agent.say("Hey, Roger here. What's up?");
+  else { chrome.storage.session.set({ greeted: true }); agent.say("Hey, I'm Roger. Just say Roger, then what you need, then echo. Like: Roger, what's on this page, echo."); }
 }
 document.addEventListener('visibilitychange', () => visible() ? wake() : voice.pause());
 chrome.storage.local.get('screenReader').then(({ screenReader }) => {

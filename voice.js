@@ -4,6 +4,16 @@ function makeVoice({ onFinal, onInterim, onChange, bars }) {
   const MIN_CONFIDENCE = 0.45;
   let rec = null, listening = false, blocked = false, meter = null, actx = null;
   let speaking = 0, lastSpoke = 0, speechOn = true;
+  // Roger is a guy: pick a male English voice. Voice names differ by OS, so try known ones in order.
+  const MALE = ['Google UK English Male', 'Aaron', 'Evan', 'Tom', 'Alex', 'Nathan', 'Daniel', 'Arthur', 'Oliver', 'Fred',
+    'Microsoft Guy', 'Microsoft David', 'Microsoft Mark', 'Microsoft Ryan', 'Microsoft Andrew', 'Microsoft Christopher'];
+  let maleVoice = null;
+  const pickVoice = () => {
+    const en = (window.speechSynthesis?.getVoices() || []).filter(v => /^en/i.test(v.lang));
+    maleVoice = MALE.map(n => en.find(v => v.name.startsWith(n))).find(Boolean)
+      || en.find(v => /\bmale\b/i.test(v.name)) || null;   // none found: browser default voice, lower pitch below
+  };
+  if (window.speechSynthesis) { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); }
   // Don't hear our own voice as a command (it often says "Roger" and "echo"). Recognition lags, so keep a margin after.
   const muted = () => speaking > 0 || window.speechSynthesis?.speaking || Date.now() - lastSpoke < 1000;
 
@@ -36,6 +46,8 @@ function makeVoice({ onFinal, onInterim, onChange, bars }) {
     if (!text || !speechOn || !window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(text);
     u.rate = 1.05;
+    if (maleVoice) u.voice = maleVoice;
+    u.pitch = maleVoice ? 1 : 0.8;
     speaking++;
     let done = false;
     const end = () => { if (!done) { done = true; speaking--; lastSpoke = Date.now(); } };

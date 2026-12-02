@@ -17,5 +17,5 @@ function startOverlay(CFG) {
 
   window.__talk = { close, handle: agent.handle, hear: agent.hear };
   voice.start();
-  agent.say("Hi, I'm Roger. Say Roger, then what you want, then echo.");
+  agent.say("Hey, I'm Roger. Just say Roger, then what you need, then echo.");
 }
