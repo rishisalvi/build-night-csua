@@ -11,12 +11,15 @@ What matters by item:
 - Menu: what kind of food it is and the price range, then offer to read a section or find something specific.
 - Anything else: say what it is and its key information.
 
+Allergies: if the user lists allergies, your first sentence must say whether the item contains or may contain any of them, based on the ingredients or allergen statement in the photo ("Careful: this contains peanuts."). If those aren't visible in the photo, say you can't confirm it's safe and ask for a photo of the ingredient list. Never call an item safe from its name alone.
+
 Safety: never guess a number you cannot read clearly. If a dose, price or amount is blurry, cut off or glared, say which part you can't read and ask for a closer photo. For medicine, if anything is unclear, suggest checking with a pharmacist.
 For follow-up questions, answer only from what is visible in the photo, and say so when the photo doesn't show it.`;
 
 // Client sends the photo once plus the chat so far; we rebuild the messages here so the browser can't send arbitrary API input.
 export function buildMessages(body) {
-  const { image, chat } = body ?? {};
+  const { image, chat, allergies = "" } = body ?? {};
+  if (typeof allergies !== "string" || allergies.length > 200) throw new Error("Invalid allergies");
   if (typeof image !== "string" || image.length > 4_000_000 || !/^[A-Za-z0-9+/]+=*$/.test(image)) throw new Error("Invalid image");
   if (!Array.isArray(chat) || chat.length % 2 !== 1 || chat.length > 21) throw new Error("Invalid chat");
   return chat.map((m, i) => {
@@ -25,7 +28,10 @@ export function buildMessages(body) {
     return {
       role,
       content: i === 0
-        ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } }, { type: "text", text: m.text }]
+        ? [
+            { type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } },
+            { type: "text", text: allergies.trim() ? `${m.text}\n\nMy allergies: ${allergies.trim()}` : m.text },
+          ]
         : m.text,
     };
   });

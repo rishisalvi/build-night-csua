@@ -29,10 +29,6 @@
   #mic svg { color: var(--primary); }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 
-  .switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .5rem;
-            padding-top: 1.25rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 1rem; }
-  .switch strong { display: block; color: var(--text); font-size: 1.1rem; }
-  .switch input { width: 1.75rem; height: 1.75rem; accent-color: var(--primary); flex: none; }
 </style>
 </head>
 <body>
@@ -80,37 +76,22 @@
     </div>
   </section>
 
-  <label class="switch">
-    <span><strong>Read answers aloud</strong>Turn off if you use VoiceOver</span>
-    <input id="speak" type="checkbox" role="switch">
-  </label>
+  <section class="settings" aria-label="Settings">
+    <label class="field">
+      <span><strong>My allergies</strong>I'll warn you first if a scan shows any of these</span>
+      <input id="allergies" type="text" placeholder="e.g. peanuts, milk" autocomplete="off" maxlength="200">
+    </label>
+    <label class="switch">
+      <span><strong>Read answers aloud</strong>Turn off if you use VoiceOver</span>
+      <input id="speak" type="checkbox" role="switch">
+    </label>
+  </section>
 </main>
 
+<script src="/app.js"></script>
 <script>
-const $ = (id) => document.getElementById(id);
-const status = $("status"), answer = $("answer");
+const answer = $("answer");
 let image = null, chat = [];
-
-// Voice setting persists; default on.
-$("speak").checked = localStorage.getItem("speak") !== "off";
-$("speak").onchange = (e) => localStorage.setItem("speak", e.target.checked ? "on" : "off");
-
-function say(text) {
-  speechSynthesis.cancel();
-  if ($("speak").checked) speechSynthesis.speak(new SpeechSynthesisUtterance(text));
-}
-// iOS only allows speech that was started inside a tap; speaking "" during the tap unlocks later async speech.
-const unlockSpeech = () => speechSynthesis.speak(new SpeechSynthesisUtterance(""));
-
-function setStatus(text, isError = false) {
-  status.innerHTML = text ? '<span class="spinner" aria-hidden="true"></span>' : "";
-  status.append(text);
-  status.classList.toggle("error", isError);
-}
-function setBusy(busy) {
-  document.body.toggleAttribute("data-busy", busy);
-  document.querySelectorAll("[data-lock]").forEach((el) => (el.disabled = busy));
-}
 
 // Shrink the phone photo so the upload is fast and under the server's body limit.
 async function shrink(file, max = 1568) {
@@ -126,30 +107,13 @@ async function shrink(file, max = 1568) {
   return c.toDataURL("image/jpeg", 0.85).split(",")[1];
 }
 
-// Asked once per device, during a tap; cleared if the server rejects it.
-function passcode() {
-  let p = localStorage.getItem("passcode");
-  if (!p) {
-    p = (prompt("Enter the passcode") || "").trim();
-    if (p) localStorage.setItem("passcode", p);
-  }
-  return p;
-}
-
 async function send(question) {
   chat.push({ role: "user", text: question });
   setBusy(true);
   setStatus("Reading…");
   say("Reading");
   try {
-    const r = await fetch("/api/ask", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Passcode": localStorage.getItem("passcode") || "" },
-      body: JSON.stringify({ image, chat }),
-    });
-    if (r.status === 401) localStorage.removeItem("passcode");
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.error || "Something went wrong.");
+    const data = await api("/api/ask", { image, chat, allergies: allergies() });
     chat.push({ role: "assistant", text: data.text });
     if (chat.length >= 20) chat = chat.slice(0, 2).concat(chat.slice(-16)); // keep first read + recent turns; server caps at 21
     setStatus("");
@@ -199,8 +163,7 @@ $("askForm").onsubmit = (e) => {
 $("repeat").onclick = () => { unlockSpeech(); say(answer.textContent); };
 $("stop").onclick = () => speechSynthesis.cancel();
 
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (!SR) $("mic").hidden = true; // the keyboard's dictation mic still works
+if (!SR) $("mic").hidden = true;
 $("mic").onclick = () => {
   if (!passcode()) return;
   unlockSpeech();

@@ -12,6 +12,13 @@ test("builds image + question, then follow-ups", () => {
   assert.equal(m.length, 3);
   assert.equal(m[0].content[0].type, "image");
   assert.equal(m[2].content, "Max per day?");
+  assert.equal(m[0].content[1].text, "Read this.");
+});
+
+test("allergies go into the first message", () => {
+  const m = buildMessages({ image: "aGk=", allergies: " peanuts ", chat: [{ role: "user", text: "Read this." }] });
+  assert.equal(m[0].content[1].text, "Read this.\n\nMy allergies: peanuts");
+  assert.throws(() => buildMessages({ image: "aGk=", allergies: "x".repeat(201), chat: [{ role: "user", text: "x" }] }));
 });
 
 test("rejects bad input", () => {

@@ -10,6 +10,8 @@ For each list item and each store:
 - Copy the product link from the links list when one matches; otherwise use the search page URL.
 - health_note: one short phrase on nutrition (e.g. "high added sugar", "whole grain, high fiber"), from the product name and your general knowledge.
 - allergens: the major allergens this product likely contains. Phrase it as likely, never as confirmed safe. Set allergy_conflict to true if it likely contains anything the shopper listed.
+- pickup / delivery: the fastest option the page text shows for that product, in a few words ("Pickup in 1 hour", "Delivery today"); null if not shown.
+- snap_eligible: true only if the page text marks that product "SNAP EBT eligible"; otherwise false.
 Then mark exactly one pick per item as healthiest (the better nutrition choice among the stores' picks), if any pick exists.
 store_totals: sum of each store's non-null pick prices, with items_priced = how many items had a price.
 summary: two plain sentences: which store is cheaper overall and by how much, and any allergy warnings. Remind the shopper to check labels for allergens.`;
@@ -33,7 +35,7 @@ const SCHEMA = {
             items: {
               type: "object",
               additionalProperties: false,
-              required: ["store", "product", "price", "size", "url", "health_note", "allergens", "allergy_conflict", "healthiest", "note"],
+              required: ["store", "product", "price", "size", "url", "health_note", "allergens", "allergy_conflict", "healthiest", "note", "pickup", "delivery", "snap_eligible"],
               properties: {
                 store: { type: "string", enum: ["Target", "Walmart"] },
                 product: nullable("string"),
@@ -45,6 +47,9 @@ const SCHEMA = {
                 allergy_conflict: { type: "boolean" },
                 healthiest: { type: "boolean" },
                 note: { type: "string" },
+                pickup: nullable("string"),
+                delivery: nullable("string"),
+                snap_eligible: { type: "boolean" },
               },
             },
           },

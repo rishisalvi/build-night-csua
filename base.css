@@ -48,3 +48,11 @@ input[type=text]::placeholder { color: var(--muted); }
 input[type=text]:focus-visible { border-color: var(--primary); outline-offset: 2px; }
 .ghost { background: transparent; border: 2px solid var(--border-strong); }
 [hidden] { display: none !important; }
+
+/* Settings: allergy field + read-aloud switch, shared by both pages. */
+.settings { display: flex; flex-direction: column; gap: 1.25rem; margin-top: .5rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+.field, .switch { display: flex; gap: .5rem 1rem; color: var(--muted); font-size: 1rem; }
+.field { flex-direction: column; }
+.switch { align-items: center; justify-content: space-between; }
+.field strong, .switch strong { display: block; color: var(--text); font-size: 1.1rem; }
+.switch input { width: 1.75rem; height: 1.75rem; accent-color: var(--primary); flex: none; }
