@@ -47,11 +47,13 @@
   .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
   .tabs button { background: transparent; border: 2px solid var(--border-strong); }
   .tabs button[aria-selected="true"] { background: var(--primary); color: var(--on-primary); border-color: transparent; }
-  #scan { flex-direction: column; gap: .35rem; width: 100%; min-height: 9.5rem; border-radius: 1.75rem;
+  #scan, .hero { flex-direction: column; gap: .35rem; width: 100%; border-radius: 1.75rem;
     background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow); padding: 1.25rem; }
+  #scan { min-height: 9.5rem; }
+  .hero { min-height: 6.5rem; }
   #scan svg { width: 2.75rem; height: 2.75rem; }
-  #scan .big { font-size: 1.35rem; font-weight: 700; }
-  #scan .small { font-weight: 500; font-size: .95rem; }
+  #scan .big, .hero .big { font-size: 1.35rem; font-weight: 700; }
+  #scan .small, .hero .small { font-weight: 500; font-size: .95rem; }
   #status, #banner { margin: 0; color: var(--muted); }
   #banner:empty { display: none; }
   #status.error, .warn-text { color: var(--error); font-weight: 600; }
@@ -102,7 +104,7 @@
 <main>
   <header>
     <h1>Read It</h1>
-    <p class="intro">Look up a chain menu, or photograph a paper menu, nutrition label, or medicine bottle. I read the part that matters out loud.</p>
+    <p class="intro">Ask what to order at a chain. I use the restaurant's published calories, sodium, and allergens. I do not guess them from a photo of the plate.</p>
   </header>
 
   <div class="tabs" role="tablist" aria-label="How to read">
@@ -142,10 +144,22 @@
           <label><input type="checkbox" id="higher-protein"> 20 grams of protein or more</label>
         </div>
       </fieldset>
+      <fieldset>
+        <legend>What an order should protect</legend>
+        <div class="checks">
+          <label><input type="radio" name="health" value="blood-pressure" checked> Blood pressure. Keep the sodium down, and say when a low-calorie sandwich is still very salty.</label>
+          <label><input type="radio" name="health" value="blood-sugar"> Blood sugar. Keep the sugar down, and skip shakes and sweet drinks.</label>
+          <label><input type="radio" name="health" value="filling"> A filling meal. Warn me when the protein comes with a lot of salt.</label>
+        </div>
+      </fieldset>
       <button id="diet-done" type="button">Done</button>
     </div>
 
     <section id="home" class="panel" aria-label="Find a restaurant">
+      <button id="demo-order" type="button" class="hero">
+        <span class="big">Help me order at Chick-fil-A</span>
+        <span class="small">Uses your allergies and health choice. Not a guess from a photo.</span>
+      </button>
       <div id="saved-block" class="panel" hidden>
         <h2>On this phone</h2>
         <div id="saved-list" class="rows"></div>
@@ -167,6 +181,10 @@
       <button id="back" type="button" class="back">All restaurants</button>
       <h2 id="menu-title"></h2>
       <p id="menu-meta" class="fine"></p>
+      <button id="help-order" type="button" class="hero">
+        <span class="big">Help me order</span>
+        <span class="small">Three choices from the chain's own numbers, plus what to tell the counter.</span>
+      </button>
       <div class="pair">
         <button id="read-summary" type="button" class="ghost">Read a summary</button>
         <button id="read-list" type="button" class="ghost">Read this list</button>
@@ -185,7 +203,8 @@
   </section>
 
   <section id="camera" class="panel" role="tabpanel" aria-labelledby="tab-camera" hidden>
-    <p class="fine">For a paper menu, a label, or a medicine bottle. This needs a connection. I only read what is in the photo.</p>
+    <p class="fine">Use this for a paper menu, a nutrition label, or a medicine bottle. For a plate of food, I will not invent a calorie count.</p>
+    <button id="plate" type="button" class="ghost">This is a plate of food</button>
     <button id="scan" type="button" data-lock>
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
       <span class="big" id="scan-label">Take a photo</span>

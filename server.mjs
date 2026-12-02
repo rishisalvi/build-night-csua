@@ -12,7 +12,7 @@ const PUBLIC = path.join(ROOT, "public");
 const LIB = path.join(ROOT, "lib");
 const CACHE_DIR = path.join(ROOT, "data", "cache");
 const HFF = "https://healthyfastfood.org/api/v1";
-const PUBLIC_LIB = new Set(["/fresh.mjs", "/menu.mjs", "/speech.mjs"]);
+const PUBLIC_LIB = new Set(["/fresh.mjs", "/menu.mjs", "/speech.mjs", "/order.mjs"]);
 
 const MIME = {
   ".html": "text/html; charset=utf-8",

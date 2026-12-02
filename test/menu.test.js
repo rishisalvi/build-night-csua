@@ -108,6 +108,7 @@ test("restaurant names survive punctuation and accents", () => {
   assert.equal(matchRestaurants(chains, "chick fil a")[0].slug, "chick-fil-a");
   assert.equal(matchRestaurants(chains, "mcdonalds")[0].slug, "mcdonalds");
   assert.equal(matchRestaurants(chains, "")[0].slug, "mcdonalds");
+  assert.equal(interpretMenu("what should I order", ["Entrées"]).type, "order");
   assert.equal(interpretMenu("what's on the menu", ["Entrées"]).type, "summary");
   assert.deepEqual(interpretMenu("read the entrees", ["Entrées"]), { type: "category", category: "Entrées" });
   assert.equal(interpretMenu("grilled chicken", ["Entrées"]).type, "find-item");

@@ -1,6 +1,7 @@
 import { daysLeft, DEVICE_TTL_MS, isFresh } from "/lib/fresh.mjs";
 import { categoriesOf, cleanProfile, filterItems, interpretMenu, matchRestaurants, prioritizeFood } from "/lib/menu.mjs";
 import { joinSpoken, profileSummary, shortMeta, speakItem, speakList, speakMenu } from "/lib/speech.mjs";
+import { PLATE_WARNING, speakOrderPlan, suggestOrders } from "/lib/order.mjs";
 
 const $ = (id) => document.getElementById(id);
 const statusText = $("status-text");
@@ -66,6 +67,7 @@ function saveProfile() {
     diet,
     lowerSodium: $("lower-sodium").checked,
     higherProtein: $("higher-protein").checked,
+    health: document.querySelector("input[name=health]:checked")?.value || "blood-pressure",
   });
   localStorage.setItem("read-it-profile", JSON.stringify(profile));
   $("diet-summary").textContent = profileSummary(profile);
@@ -76,6 +78,8 @@ function reflectProfile() {
   diet.checked = true;
   $("lower-sodium").checked = profile.lowerSodium;
   $("higher-protein").checked = profile.higherProtein;
+  const health = document.querySelector(`input[name=health][value="${profile.health}"]`) || document.querySelector("input[name=health][value=blood-pressure]");
+  if (health) health.checked = true;
   $("diet-summary").textContent = profileSummary(profile);
 }
 
@@ -325,7 +329,7 @@ function selectItem(item) {
   };
 }
 
-async function openRestaurant(slug, { preferCache = false } = {}) {
+async function openRestaurant(slug, { preferCache = false, speak = true } = {}) {
   const token = ++openToken;
   menuSlug = slug;
   category = "All";
@@ -342,7 +346,7 @@ async function openRestaurant(slug, { preferCache = false } = {}) {
     renderMenu();
     const summary = speakMenu(cached.body.restaurant, cached.body.items, profile);
     showDetail(summary, { scroll: true });
-    say(summary);
+    if (speak) say(summary);
     announced = true;
     setStatus("");
     if (preferCache || !navigator.onLine) return;
@@ -369,7 +373,7 @@ async function openRestaurant(slug, { preferCache = false } = {}) {
     await renderSaved();
     const summary = speakMenu(menuRecord.body.restaurant, menuRecord.body.items, profile);
     showDetail(summary, { scroll: true });
-    if (!announced) say(summary);
+    if (speak && !announced) say(summary);
   } catch (error) {
     if (token !== openToken) return;
     if (!menuRecord || menuRecord.body?.restaurant?.slug !== slug) {
@@ -429,6 +433,10 @@ function readCurrentList() {
 
 function applyVoice(transcript) {
   const command = interpretMenu(transcript, categoriesOf(menuRecord?.body?.items || []));
+  if (command.type === "order") {
+    helpOrder();
+    return;
+  }
   if (command.type === "summary") {
     const text = speakMenu(menuRecord.body.restaurant, menuRecord.body.items, profile);
     showDetail(text, { scroll: true });
@@ -519,6 +527,40 @@ $("back").addEventListener("click", () => {
   renderSaved();
   $("find-q").focus();
 });
+function helpOrder() {
+  if (!menuRecord?.body?.items) {
+    setStatus("Open a restaurant first.", true);
+    say(statusText.textContent);
+    return;
+  }
+  const plan = suggestOrders(menuRecord.body.items, profile);
+  const text = speakOrderPlan(menuRecord.body.restaurant?.name, plan, profile);
+  showDetail(text, { scroll: true });
+  say(text);
+  const nodes = plan.picks.map((item) => rowButton(item.name, shortMeta(item, profile), () => selectItem(item)));
+  if (nodes.length) fill($("item-list"), nodes);
+}
+
+$("demo-order").addEventListener("click", async () => {
+  unlockSpeech();
+  saveProfile();
+  await openRestaurant("chick-fil-a", { speak: false });
+  if (menuRecord?.body?.restaurant?.slug === "chick-fil-a") helpOrder();
+});
+$("help-order").addEventListener("click", () => {
+  unlockSpeech();
+  saveProfile();
+  helpOrder();
+});
+$("plate").addEventListener("click", () => {
+  unlockSpeech();
+  selectTab("menus");
+  $("answer").textContent = "";
+  showDetail(PLATE_WARNING, { scroll: true });
+  say(PLATE_WARNING);
+  $("find-q").focus();
+});
+
 $("read-summary").addEventListener("click", () => {
   unlockSpeech();
   if (!menuRecord) return;

@@ -1,5 +1,5 @@
-const CACHE = "read-it-shell-v1";
-const SHELL = ["/", "/app.js", "/lib/fresh.mjs", "/lib/menu.mjs", "/lib/speech.mjs"];
+const CACHE = "read-it-shell-v2";
+const SHELL = ["/", "/app.js", "/lib/fresh.mjs", "/lib/menu.mjs", "/lib/speech.mjs", "/lib/order.mjs"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
