@@ -1,14 +1,16 @@
 # Roger: talk to any website
 
-A Chrome extension voice assistant for people who can't use a mouse or can't see the screen.
-Say **"Roger"**, what you want, then **"echo"**. Roger reads the page, asks Claude which buttons and fields you mean,
-then clicks and types for you, highlighting and saying each step out loud.
+Roger is a Chrome extension that lets you browse the web with your voice alone. It's built for people who can't use a mouse or can't see the screen.
+Say **"Roger"**, then what you want, then **"echo"**. Roger reads the page and asks Claude which buttons and fields you mean.
+Then he clicks and types for you, highlighting each step on screen and saying it out loud. He can also answer questions about the page, switch tabs, search the web and navigate between pages.
 
 - "Roger, what's on this page, echo" / "…what are my options…" / "…help…"
 - "Roger, add the large blue one to my cart, echo"
 - "Roger, check out with my details and express shipping, echo"
 - "Roger, switch to my email tab, echo" / "…search for pizza near me…" / "…go back…"
 - "redo" before "echo" starts over. Speech without "Roger" is ignored.
+- Say "Roger" at any time to interrupt: he stops talking, cancels the running task and listens for a new command.
+- "Roger, stop, echo" closes him.
 - Orders, payments, messages and deletions are only done after you say "yes".
 
 ## Install
